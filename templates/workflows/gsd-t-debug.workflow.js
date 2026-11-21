@@ -237,7 +237,8 @@ for (let cycle = 1; cycle <= 2; cycle++) {
     label: `debug-cycle-${cycle}`,
     phase: `Cycle ${cycle}`,
     schema: DEBUG_CYCLE_SCHEMA,
-    model: "opus",
+    // No model: the fix cycle inherits the session's model, so it is never a
+    // tier below the session that could not fix the bug itself.
   }).catch((e) => ({
     resolved: false,
     rootCause: `agent error: ${e && e.message}`,

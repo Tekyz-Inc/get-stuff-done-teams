@@ -73,6 +73,7 @@ You send a prompt
 - [RULE] A failed check stops the prompt and says why — never lets it through quietly (no fallback).
 - [RULE] The model call runs on the Max subscription login, never an API key.
 - [RULE] The check lives in the existing prompt hook — no new hook to register.
+- [RULE] Only prompts the developer typed are checked. Code Mode (Claude Code's experimental mode where Claude writes a script that makes the tool calls) sends the output of background code through the prompt hook; that output is passed on unchecked, and the check's own model call always runs with Code Mode off (2026-11-21).
 
 ## What I confirmed with you
 
