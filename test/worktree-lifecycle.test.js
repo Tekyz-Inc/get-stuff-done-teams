@@ -489,15 +489,22 @@ test('pruning a detached worktree whose folder is gone keeps its commits under r
   } finally { t.rm(); }
 });
 
-test('a lock left by a writer that died is cleared, not waited on', () => {
+test('a lock left by a writer that died halts loudly and is never removed by a waiter', () => {
   const t = mkRepo();
   try {
+    const lock = path.join(t.repo, lc.REGISTRY_REL + '.lock');
     const dead = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout;
-    fs.writeFileSync(path.join(t.repo, lc.REGISTRY_REL + '.lock'), dead);
-    const start = Date.now();
+    fs.mkdirSync(path.dirname(lock), { recursive: true });
+    fs.writeFileSync(lock, dead);
+    assert.throws(
+      () => lc.recordWorktree(t.repo, { branch: 'b', worktreePath: '/x' }),
+      /worktrees\.json\.lock has been held for \d+s\.$/
+    );
+    assert.equal(fs.readFileSync(lock, 'utf8'), dead, 'the lock is left exactly as it was');
+    assert.deepEqual(lc.readRegistry(t.repo).worktrees, {}, 'nothing was written without the lock');
+    fs.unlinkSync(lock);
     lc.recordWorktree(t.repo, { branch: 'b', worktreePath: '/x' });
-    assert.ok(Date.now() - start < 2000, 'did not wait for the lock to time out');
-    assert.ok(!fs.existsSync(path.join(t.repo, lc.REGISTRY_REL + '.lock')));
+    assert.deepEqual(Object.keys(lc.readRegistry(t.repo).worktrees), ['b'], 'once the lock is deleted the writer lands');
   } finally { t.rm(); }
 });
 

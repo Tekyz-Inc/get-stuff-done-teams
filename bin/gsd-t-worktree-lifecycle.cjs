@@ -141,7 +141,9 @@ function pause(ms) {
 }
 
 // Read-modify-write under an exclusive lock file, so two sessions recording at
-// once cannot drop each other's entries. A lock that will not clear halts.
+// once cannot drop each other's entries. A lock that will not clear halts:
+// nothing but its own writer ever removes a lock, because a waiter cannot tell
+// a dead writer's lock from the one a live writer created a moment later.
 function updateRegistry(main, change) {
   const p = registryPath(main);
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -149,8 +151,11 @@ function updateRegistry(main, change) {
   const until = Date.now() + LOCK_WAIT_MS;
   let fd = tryLock(lock);
   while (fd === null) {
-    if (Date.now() > until) {
-      const age = Date.now() - fs.statSync(lock).mtimeMs;
+    // Out of time: halt if the lock is still there. No lock file means its
+    // writer just finished, so the next try can take it.
+    const held = Date.now() > until ? fs.statSync(lock, { throwIfNoEntry: false }) : undefined;
+    if (held) {
+      const age = Date.now() - held.mtimeMs;
       throw new Error(
         `${lock} has been held for ${Math.round(age / 1000)}s` +
         (age > LOCK_STALE_MS ? ' — no writer should take that long; delete it if no gsd-t is running.' : '.')
@@ -178,36 +183,10 @@ function tryLock(lock) {
     fd = fs.openSync(lock, 'wx');
   } catch (e) {
     if (e.code !== 'EEXIST') throw e;
-    clearIfOrphaned(lock);
     return null;
   }
   fs.writeSync(fd, String(process.pid));
   return fd;
-}
-
-// A lock whose writer has exited (crashed mid-write) holds nothing: remove it.
-function clearIfOrphaned(lock) {
-  if (!fs.existsSync(lock)) return;
-  const pid = Number(fs.readFileSync(lock, 'utf8').trim());
-  const known = Number.isInteger(pid) && pid > 0;
-  // No pid yet: the writer is between creating the lock and writing its pid,
-  // or died there. Only an old one is treated as dead.
-  if (!known) {
-    if (Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) fs.unlinkSync(lock);
-    return;
-  }
-  if (!pidAlive(pid)) fs.unlinkSync(lock);
-}
-
-function pidAlive(pid) {
-  try {
-    process.kill(pid, 0);
-  } catch (e) {
-    if (e.code === 'ESRCH') return false;
-    if (e.code === 'EPERM') return true;
-    throw e;
-  }
-  return true;
 }
 
 /** pick-worktree calls this when it creates (or re-enters with new details) a worktree. */
