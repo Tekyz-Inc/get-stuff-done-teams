@@ -2,6 +2,19 @@
 
 All notable changes to GSD-T are documented here. Updated with each release.
 
+## [6.6.10] - 2026-11-28
+
+### Changed — tuned for Fable 5.2; debug workflow fixed; wrong-app check safe under Code Mode
+
+Fable 5.2 follows instructions literally, so the long per-prompt reader contract and rules stated as bare absolutes cost more than they gave. The debug workflow could not run on a plain-sentence symptom: its first real sandbox run halted as "graph broken".
+
+- `scripts/gsd-t-auto-route.js`: the per-prompt reader contract is one line pointing at the Output Style rules; the wrong-app check skips background code output (`source: "poll_event"`) and runs its helper `claude` call with Code Mode off
+- `templates/workflows/gsd-t-debug.workflow.js`: the graph target is the first file path the symptom names (it was the first 80 characters of the sentence); a symptom naming no file halts with reason `symptom-names-no-file`; the fix cycle inherits the session's model
+- `commands/gsd-t-red-team.md`: the reviewer inherits the session's model
+- `commands/gsd-t-debug.md`: the symptom must name the failing file
+- `templates/CLAUDE-global.md`: four rules now state their reason (clock source, date guard, graph hook, guessing)
+- `test/m93-reader-contract-presence.test.js`, `test/wrong-app-guard.test.js`: cover the one-line contract, the poll_event skip and the Code Mode-off helper call
+
 ## [6.5.10] - 2026-11-04
 
 ### Added — nothing waits on the user, and nothing is invented to keep moving

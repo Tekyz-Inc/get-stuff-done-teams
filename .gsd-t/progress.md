@@ -2,8 +2,8 @@
 
 ## Project: GSD-T Framework (@tekyzinc/gsd-t)
 ## Status: ✅ ACTIVE — last shipped v6.0.10 (2026-10-11): **M120 GSD-T v6 slim-down COMPLETE** — execution pipeline removed (59 → 18 commands, ~129K lines cut); kept graph, no-fallback, date guard, architect, new opt-in red team, debug halt, worktrees, env registry, Playwright rules, demo videos, estimates. Retired files are moved to dated backups, never deleted. Next: v6.1 — `gsd-t link-config-dir` (per-account Claude config dirs), faster scan, estimate-rescale rethink, solo story flow (pilot project to be chosen — not FlyLingo, which the dev team is building).
-## Date: 2026-11-04 13:43 PST
-## Version: 6.5.10
+## Date: 2026-11-28 13:04 PST
+## Version: 6.6.10
 
 ## Current Milestone
 
@@ -49,6 +49,9 @@ Older milestones (M33 and earlier) archived under `.gsd-t/milestones/` — see d
 <!-- No active blockers -->
 
 ## Decision Log
+- 2026-11-28 13:04: [release] Fable 5.2 tune (v6.6.10) — one-line reader contract, red team and debug fix cycles inherit the session model, wrong-app check safe under Code Mode, four global rules state their reason, debug workflow graph target fixed. Released on David's "2) Do it". Suite 1319 pass, 0 fail, 3 skipped.
+- 2026-11-28 13:03: [fix] Debug workflow takes its graph target from the first file path in the symptom — it used to send the first 80 characters of the symptom sentence as a file name, so every plain-sentence symptom halted as "graph broken" (found on the first real sandbox run, 2026-11-28). A symptom naming no file now halts with reason symptom-names-no-file. Rerun in the real sandbox: complete in one cycle on the worktree registry lock bug.
+- 2026-11-21 11:41: [tuning] Fable 5.2 pass (branch fable-5-2-tune, not released). Per-prompt Reader Contract cut to one line pointing at Output Style; "Do the work silently" dropped. Red team and debug fix cycles no longer pin opus — they inherit the session's model. Four absolute rules in the global template reworded to state their reason. Wrong-app check skips Code Mode background output (source poll_event) and runs its own model call with Code Mode off, ahead of a Code Mode trial in Tekyz-Avatar. Debug workflow edit not yet run in the real Workflow sandbox.
 - 2026-11-28 12:59: [debug] Worktree registry lock fixed (branch formal-verify-trial, not committed) — removed clearIfOrphaned and pidAlive from bin/gsd-t-worktree-lifecycle.cjs: a waiter that finds the lock busy now only pauses and retries, so only the writer that created a lock removes it. Both model-checked bugs are gone (ENOENT on a vanished lock; a waiter deleting a live writer's lock and losing an entry). A lock left by a writer that died is no longer cleared: later writers wait 10 s and halt with the existing "has been held for Ns" error until the file is deleted. The timeout's statSync no longer throws when the lock vanished. Measured: stress 12 writers x 25 rounds 3 failed writers before, 0 after; check.sh exit 0 (code holds at 4 writers, control with clearIfOrphaned violates both rules); test/worktree-lifecycle.test.js 32/32.
 - 2026-11-28 12:15: [trial] Formal verification on the worktree registry lock (branch formal-verify-trial, not merged) — a TLA+ model of updateRegistry/tryLock/clearIfOrphaned found two real bugs at ba6edc16, both replayed in the real code: a waiting writer dies with ENOENT when the holder unlocks between existsSync and readFileSync (8 of 300 real parallel writers, 7 of 25 rounds; this is the flaky "parallel writers" test), and with three writers a waiter deletes a live lock and an entry is lost. Product code unchanged. Check: verification/worktree-registry-lock/check.sh; skill: .claude/skills/verify-worktree-registry-lock.
 - 2026-11-04 13:43: [release] Never-wait and the invention rule (v6.5.10) — hooks answer prompts NO, refuse questions, check decision citations and marked file lines. Released on David's cpua after three red-team rounds; round 3's fixes have tests and replays but no independent re-attack.

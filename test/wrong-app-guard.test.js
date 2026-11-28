@@ -173,3 +173,31 @@ test('verdict: an app named by its folder name is accepted', () => {
   assert.strictEqual(parseVerdict('{"app":"newman"}', apps, '/p/newman'), null, 'its own name is this app');
   assert.throws(() => parseVerdict('{"app":"Nonexistent"}', apps, '/p/newman'), /not registered/);
 });
+
+test('check: Code Mode background output (source "poll_event") is never checked or blocked', () => {
+  const f = fixture();
+  let asked = 0;
+  const ask = () => { asked++; return `{"app":"${f.appB}"}`; };
+  const typed = wrongAppCheck({ prompt: 'fix the login screen', cwd: f.appA }, { home: f.home, ask });
+  assert.strictEqual(typed.decision, 'block', 'a typed prompt for another app still blocks');
+  const polled = wrongAppCheck({ prompt: 'fix the login screen', cwd: f.appA, source: 'poll_event' }, { home: f.home, ask });
+  assert.strictEqual(polled, null);
+  assert.strictEqual(asked, 1, 'the model is not asked about code output');
+});
+
+test('hook: the helper model call runs with Code Mode off', () => {
+  const f = fixture();
+  const bin = path.join(f.root, 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'claude'),
+    '#!/usr/bin/env node\n' +
+    'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{' +
+    'if(process.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE!=="0")process.exit(7);' +
+    'process.stdout.write(JSON.stringify({type:"result",is_error:false,result:"{\\"app\\":\\"current\\"}"})+"\\n");});\n',
+    { mode: 0o755 });
+  const out = execFileSync('node', [HOOK], {
+    input: JSON.stringify({ prompt: 'fix the login screen', cwd: f.appA }), encoding: 'utf8',
+    env: { ...process.env, HOME: f.home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GSDT_APP_GUARD_CHILD: '', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' },
+  });
+  assert.match(out, /^\[GSD-T NOW\]/, 'the check passed, so the helper saw Code Mode off');
+});

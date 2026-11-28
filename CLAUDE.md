@@ -66,13 +66,13 @@ Architect plans live in `.gsd-t/pseudocode/PseudoCode-[Title].md` — a plain-En
 Only two Workflow scripts remain in `templates/workflows/`:
 
 - `gsd-t-scan.workflow.js` — preflight → volume probe → graph wiring → line-budgeted slices → deep finder per slice + verify → synthesis → consolidation → living docs + dimension files + plain-English companion
-- `gsd-t-debug.workflow.js` — graph localize → two fix cycles on opus → `needs-human`
+- `gsd-t-debug.workflow.js` — graph localize → two fix cycles on the session's model → `needs-human`
 
 **Runtime-native invariant:** the Workflow sandbox provides ONLY `agent/parallel/pipeline/log/phase/budget/args` — NO `require`/`fs`/`path`/`child_process`/`process`, and `args` arrives as a JSON STRING. Each script `JSON.parse`s `args` and runs every CLI call through an inline helper inside an `agent()`'s Bash (project-local `bin/<tool>.cjs` first, else the global `gsd-t`). Enforced by `test/m71-workflow-runtime-native-lint.test.js`.
 
 ## Validation Protocols
 
-There is no `templates/prompts/` in v6. The red-team protocol lives inline in `commands/gsd-t-red-team.md` (one fresh-context opus agent; verdict `FAIL` / `GRUDGING-PASS`; two fix rounds max). The architect pass lives in `commands/gsd-t-architect.md`.
+There is no `templates/prompts/` in v6. The red-team protocol lives inline in `commands/gsd-t-red-team.md` (one fresh-context agent on the session's model; verdict `FAIL` / `GRUDGING-PASS`; two fix rounds max). The architect pass lives in `commands/gsd-t-architect.md`.
 
 
 # Destructive Action Guard (MANDATORY)

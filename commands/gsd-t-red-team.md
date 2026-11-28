@@ -29,8 +29,9 @@ and later rounds attack only the fix.
 
 ## Step 2: Launch ONE blocking agent
 
-`Agent({ subagent_type: "general-purpose", model: "opus", prompt: <brief> })` — **no `name`**,
-so the call blocks and its return value is the report. Pass the diff scope, the requirements and
+`Agent({ subagent_type: "general-purpose", prompt: <brief> })` — **no `name`**, so the call blocks
+and its return value is the report. **No `model`**: the reviewer runs on the session's own model, so
+it is never a tier below the model that wrote the change. Pass the diff scope, the requirements and
 rules, the suite result, the chosen categories with their reasons, the run commands, and this protocol:
 
 > You are a red team. Your value is **real bugs found**, not tests passed.
