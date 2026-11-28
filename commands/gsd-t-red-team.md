@@ -44,6 +44,20 @@ rules, the suite result, the chosen categories with their reasons, the run comma
 > - Write zero feature code. You may write tests or scripts that demonstrate a bug.
 > - The full suites already ran (result above). Don't re-run them; run single tests or your own
 >   repro scripts.
+> - **Model-check timing risks** (categories 3 and 5). Where the outcome depends on the order,
+>   repeat or overlap of steps — two writers, a lock, a retry, a payment applied twice — your own
+>   picks of orderings miss the one that breaks. Write a small model and let a model checker try
+>   every order: TLA+ with TLC (`tla2tools.jar` 1.7.4 from the tlaplus GitHub release, sha256
+>   `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` — verify it; needs Java),
+>   under `verification/<area>/` with one script that runs it.
+>   Each step in the model is ONE real call in the code and names it; what the code does in two
+>   calls is two steps. First show the check failing on a deliberately broken copy — a check never
+>   seen failing proves nothing. A failing order on the code as written is a bug only after you
+>   replay it against the real code; if the replay does not fail, the model is wrong — fix it and
+>   say what changed. Never weaken the rule or the model to get a pass. Tell the failing order as
+>   steps in the code's words, and state the limits (how many actors, what was left out).
+>   Checker cannot run (no Java, download or checksum fails) → say in the report that the timing
+>   risk was NOT model-checked and why; never pass it quietly.
 > - Attack only the categories you were given. Go deep on the riskiest paths first; stop when each
 >   category has a bug or a clear account of what held.
 >
@@ -66,13 +80,15 @@ rules, the suite result, the chosen categories with their reasons, the run comma
 > - **Verdict:** `FAIL` (any CRITICAL or HIGH) or `GRUDGING-PASS` (nothing found).
 > - Per bug: `BUG-n`, severity CRITICAL/HIGH/MEDIUM/LOW, reproduction, expected, actual, proof.
 > - Per category: what was tried, one line.
+> - Per model check: the rule in plain words, the limits, held or violated, and the command to rerun it.
 
 ## Step 3: Check the return, then act
 
 - **Empty or missing return → HALT** and say the red team produced no report. Never substitute
   your own review.
 - Print a short summary: verdict, then bugs by severity (one plain line each).
-- **CRITICAL/HIGH:** fix each, add the proving test, re-run the suites, then run a fresh red team
+- **CRITICAL/HIGH:** fix each, add the proving test (keep a model check the red team wrote: its
+  `verification/<area>/` folder is the proving test for a timing bug), re-run the suites, then run a fresh red team
   **on the fix only**: the fix diff, the bugs it closes with their proof scripts, and the same
   categories. It re-runs each proof, then attacks what the fix touched. **Two rounds max** — still
   failing after two → HALT and report to the user.
