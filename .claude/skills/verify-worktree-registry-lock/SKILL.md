@@ -28,7 +28,7 @@ Omit `JAVA=` when `java` on PATH works. The script downloads the pinned checker 
 - Model: `verification/worktree-registry-lock/RegistryLock.tla`. Each action is one file-system call in that code and names it in its comment.
 - The code as written is `ClearOrphans = FALSE` (`no-orphan-clearing.cfg`): a waiter that finds the lock busy pauses and tries again, and touches the lock in no other way. Only the writer that created a lock removes it.
 - Control: `ClearOrphans = TRUE` (`lost-entry.cfg`, `busy-lock-failure.cfg`) is the removed `clearIfOrphaned`. The script requires both to be VIOLATED, which proves the check still bites.
-- **Last confirmed against the code as changed on top of commit `e84a3d09`** (the change that removed `clearIfOrphaned` and `pidAlive`). When that change is committed, put its commit here. If `git log <that commit>.. -- bin/gsd-t-worktree-lifecycle.cjs` shows changes to those functions, re-read the model against the code before trusting a result. Move the commit forward only after confirming the model describes the code at the new commit.
+- **Last confirmed against the code at commit `c1123a51`** (the change that removed `clearIfOrphaned` and `pidAlive`). If `git log c1123a51.. -- bin/gsd-t-worktree-lifecycle.cjs` shows changes to those functions, re-read the model against the code before trusting a result. Move the commit forward only after confirming the model describes the code at the new commit.
 
 ## Bounds and what is left out
 
