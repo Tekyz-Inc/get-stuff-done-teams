@@ -2,6 +2,20 @@
 
 All notable changes to GSD-T are documented here. Updated with each release.
 
+## [6.7.10] - 2026-11-28
+
+### Fixed — worktree registry lock; Added — the red team model-checks timing risks
+
+A model checker (a tool that tries every order of steps) found two bugs in the lock around `.gsd-t/worktrees.json`: a waiting writer could crash when the holder unlocked at the wrong moment (the "flaky" parallel-writers test), and with three writers a waiter could delete a live writer's lock and lose an entry. Both came from the code that cleared locks left by dead processes; it is removed. 6.6.10 was tagged but never reached npm; this release carries its changes too.
+
+- `bin/gsd-t-worktree-lifecycle.cjs`: only the writer that created a lock removes it (`clearIfOrphaned`, `pidAlive` removed)
+- `test/worktree-lifecycle.test.js`: a lock left by a writer that died halts loudly and is never removed by a waiter
+- `commands/gsd-t-red-team.md`: the reviewer model-checks order, repeat and overlap risks, replays any failing order in the real code, and reports when the checker cannot run
+- `verification/worktree-registry-lock/`, `.claude/skills/verify-worktree-registry-lock/`: the lock's model, one-command check and guide (repo only, not in the package)
+- `.gsd-t/pseudocode/PseudoCode-ProofChecks.md`: the plan
+
+Behaviour change: a lock left behind by a killed `gsd-t` process is no longer cleared automatically. Later runs wait 10 seconds and stop with "worktrees.json.lock has been held for Ns" until the file is deleted.
+
 ## [6.6.10] - 2026-11-28
 
 ### Changed — tuned for Fable 5.2; debug workflow fixed; wrong-app check safe under Code Mode
