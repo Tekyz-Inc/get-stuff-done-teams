@@ -2,8 +2,8 @@
 
 ## Project: GSD-T Framework (@tekyzinc/gsd-t)
 ## Status: ✅ ACTIVE — last shipped v6.0.10 (2026-10-11): **M120 GSD-T v6 slim-down COMPLETE** — execution pipeline removed (59 → 18 commands, ~129K lines cut); kept graph, no-fallback, date guard, architect, new opt-in red team, debug halt, worktrees, env registry, Playwright rules, demo videos, estimates. Retired files are moved to dated backups, never deleted. Next: v6.1 — `gsd-t link-config-dir` (per-account Claude config dirs), faster scan, estimate-rescale rethink, solo story flow (pilot project to be chosen — not FlyLingo, which the dev team is building).
-## Date: 2026-11-04 13:43 PST
-## Version: 6.5.10
+## Date: 2026-11-28 13:04 PST
+## Version: 6.6.10
 
 ## Current Milestone
 
@@ -49,6 +49,7 @@ Older milestones (M33 and earlier) archived under `.gsd-t/milestones/` — see d
 <!-- No active blockers -->
 
 ## Decision Log
+- 2026-11-28 13:04: [release] Fable 5.2 tune (v6.6.10) — one-line reader contract, red team and debug fix cycles inherit the session model, wrong-app check safe under Code Mode, four global rules state their reason, debug workflow graph target fixed. Released on David's "2) Do it". Suite 1319 pass, 0 fail, 3 skipped.
 - 2026-11-28 13:03: [fix] Debug workflow takes its graph target from the first file path in the symptom — it used to send the first 80 characters of the symptom sentence as a file name, so every plain-sentence symptom halted as "graph broken" (found on the first real sandbox run, 2026-11-28). A symptom naming no file now halts with reason symptom-names-no-file. Rerun in the real sandbox: complete in one cycle on the worktree registry lock bug.
 - 2026-11-21 11:41: [tuning] Fable 5.2 pass (branch fable-5-2-tune, not released). Per-prompt Reader Contract cut to one line pointing at Output Style; "Do the work silently" dropped. Red team and debug fix cycles no longer pin opus — they inherit the session's model. Four absolute rules in the global template reworded to state their reason. Wrong-app check skips Code Mode background output (source poll_event) and runs its own model call with Code Mode off, ahead of a Code Mode trial in Tekyz-Avatar. Debug workflow edit not yet run in the real Workflow sandbox.
 - 2026-11-04 13:43: [release] Never-wait and the invention rule (v6.5.10) — hooks answer prompts NO, refuse questions, check decision citations and marked file lines. Released on David's cpua after three red-team rounds; round 3's fixes have tests and replays but no independent re-attack.
