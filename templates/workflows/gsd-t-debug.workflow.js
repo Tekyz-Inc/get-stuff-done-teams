@@ -143,10 +143,18 @@ const DEBUG_CYCLE_SCHEMA = {
 // the agent is NOT given a grep fallback to find the call chain).
 // [RULE] debug-reader-and-writer-both
 async function queryGraphForDebug(projectDir, symptom, phaseName, _rebuilt) {
-  // Derive a plausible target hint from the symptom text (the file or function name)
-  // to pass to blast-radius. This is heuristic — the agent reads the full slice.
-  const targetHint = (symptom || "").slice(0, 80).replace(/['"]/g, "").trim();
-  if (!targetHint) return { line: null, halt: false };
+  // The graph target is the first file path the symptom names. The symptom is a
+  // sentence, and a sentence is not a file: sending its first 80 characters made
+  // every plain-English symptom fail as "not-in-graph" and HALT as a broken graph.
+  // A symptom that names no file cannot be localized: HALT and ask for the file.
+  // [RULE] debug-graph-target-is-a-named-file
+  const pathMatch = String(symptom).match(/[\w@.-]+(?:\/[\w@.-]+)+\.\w+/);
+  if (!pathMatch) {
+    const haltMessage = "the symptom names no file — debug HALTED. Name the failing file by its path from the project root (for example test/foo.test.js) in the symptom.";
+    log(`M94-D11 READER: ${haltMessage}`);
+    return { line: null, halt: true, haltReason: "symptom-names-no-file", haltMessage };
+  }
+  const targetHint = pathMatch[0];
 
   const blastResult = await runCli(
     projectDir,
@@ -168,7 +176,7 @@ async function queryGraphForDebug(projectDir, symptom, phaseName, _rebuilt) {
     }
     const haltMessage = `graph BROKEN (reason=${env.reason || "?"}) — debug HALTED. Fix it: run gsd-t graph status. No grep fallback.`;
     log(`M94-D11 READER: ${haltMessage}`);
-    return { line: null, halt: true, haltMessage };
+    return { line: null, halt: true, haltReason: "graph-broken", haltMessage };
   }
   if (Array.isArray(env.results)) {
     return { line: `## Graph structural slice (blast-radius for "${targetHint}"):\n${JSON.stringify(env.results.slice(0, 20), null, 2)}`, halt: false };
@@ -213,7 +221,7 @@ await persistWiringMode("Graph");
 // [RULE] broken-graph-halts-never-greps — a BROKEN graph HALTS debug (no grep fallback).
 const _graphRead = await queryGraphForDebug(projectDir, symptom, "Graph");
 if (_graphRead && _graphRead.halt) {
-  return { status: "blocked-needs-human", reason: "graph-broken", detail: _graphRead.haltMessage };
+  return { status: "blocked-needs-human", reason: _graphRead.haltReason, detail: _graphRead.haltMessage };
 }
 const _graphSliceLine = (_graphRead && _graphRead.line) || "";
 

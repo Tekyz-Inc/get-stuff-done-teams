@@ -30,7 +30,10 @@ Call the `Workflow` tool with:
   // bare relative path only resolves from the GSD-T source repo). Use its stdout here:
   scriptPath: "<absolute path printed by `gsd-t workflow-path debug`>",
   args: {
-    symptom: "describe the failing test or runtime error in one sentence",
+    // Name the failing file by its path from the project root: the workflow takes
+    // the first file path in the symptom as its graph target, and HALTS
+    // (reason "symptom-names-no-file") when the symptom names none.
+    symptom: "test/foo.test.js 'the test name' fails with <error> — one sentence",
     projectDir: ".",
   }
 }
