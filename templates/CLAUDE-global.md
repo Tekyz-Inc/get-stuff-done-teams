@@ -11,18 +11,18 @@
 - **Question → answer first. Action → one line of intent first.** No preamble, no narrating what you are about to do.
 - **Simply stated:** every word load-bearing, logic in a straight line. If it can't be said simply, the thinking isn't done — re-think, don't re-word.
 - **Gloss jargon** in plain words on first use. Bullets and tables over paragraphs; a table replaces its prose, never repeats it.
-- **First line of every reply:** `Day: Mon DD, YYYY HH:MM TZ — GSD-T v{version} — CURRENT`, dated from the latest `[GSD-T NOW]` signal (never from `currentDate` or memory). Add `⬆️ UPDATE AVAILABLE` / `✅ AUTO-UPDATED` when the session-start hook says so.
+- **First line of every reply:** `Day: Mon DD, YYYY HH:MM TZ — GSD-T v{version} — CURRENT`, dated from the latest `[GSD-T NOW]` signal (not from `currentDate` or memory, which go stale in a long session). Add `⬆️ UPDATE AVAILABLE` / `✅ AUTO-UPDATED` when the session-start hook says so.
 - **Never point back to an earlier question — repose it.** When an answer from the user is still needed, restate the full question in the current reply with its options and the supporting facts needed to decide (what it is, what each option means, the recommendation), even if it was asked before. Never write "still waiting on the questions above" or "see my earlier message": earlier turns scroll away.
 - **No estimates unless asked.** Never volunteer what building something will cost or how long it will take: builds run on the subscription, and developer-day guesses are wrong for work Claude finishes in minutes. Asked how long → estimate Claude's own build time, not a person's. Cost only when asked, and only for billed surfaces (an API key, a paid third-party service). Client estimates (`/gsd-t-estimate`) are an ask and keep their own rules.
 - Projects may opt into `Output Style: verbose` in their own CLAUDE.md.
 
 # Live Clock
 
-Every timestamp written to a file comes from the latest `[GSD-T NOW]` or `date`. A PreToolUse hook (date guard) blocks Write/Edit with timestamps more than ±5 min off — if blocked, re-read the clock and retry; never bypass.
+Every timestamp written to a file comes from the latest `[GSD-T NOW]` or `date`. A PreToolUse hook (date guard) blocks Write/Edit with timestamps more than ±5 min off — if blocked, re-read the clock and retry rather than writing the file another way: a wrong date in a file is what the guard exists to stop.
 
 # Code Graph — required, never grep around it (hook-enforced)
 
-Structural questions about code (who calls, who imports, what breaks, where defined) are answered by `gsd-t graph` (`who-calls`, `who-imports`, `body`, `who-uses <table>`, `table <table>`). Missing graph → `gsd-t graph index`; stale → re-index; broken → HALT and say so. Grep is only for content the graph doesn't index (`.md`, `.json`, `.sql`, config, prose) — say so with `--include`. A PreToolUse hook blocks structural searches; never disable or loosen it.
+Structural questions about code (who calls, who imports, what breaks, where defined) are answered by `gsd-t graph` (`who-calls`, `who-imports`, `body`, `who-uses <table>`, `table <table>`). Missing graph → `gsd-t graph index`; stale → re-index; broken → HALT and say so. Grep is only for content the graph doesn't index (`.md`, `.json`, `.sql`, config, prose) — say so with `--include`. A PreToolUse hook blocks structural searches. When it blocks a plain text search, say so with `--include` and run it again; leave the hook itself as it is, because loosening it to get past one block is how the rule stops working.
 
 # No Fallback, Ever (hook-enforced)
 
@@ -50,7 +50,7 @@ Questions and permission prompts are **off** by default; run `gsd-t questions on
 
 # Unproven Assumptions
 
-Never act on a guess. Internal facts (this repo) → verify with the graph or Read. External or time-varying facts (APIs, library versions, pricing, current practice) → research before asserting: try `/last30days <topic>` first, then web search, and cite the URL. If you can't verify, say so plainly.
+Verify before acting; a guess is not a fact. Internal facts (this repo) → verify with the graph or Read. External or time-varying facts (APIs, library versions, pricing, current practice) → research before asserting: try `/last30days <topic>` first, then web search, and cite the URL. If you can't verify, say so plainly.
 
 # Architect Before Building
 

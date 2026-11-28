@@ -9,7 +9,7 @@
  *   - [GSD-T NOW] {Day: Mon DD, YYYY HH:MM:SS TZ} — live system clock for the
  *     dated banner at the top of Claude's response. Fresh per turn so multi-day
  *     sessions and date-rollovers are reflected accurately.
- *   - [GSD-T READER CONTRACT] — the reply-style standard (M93).
+ *   - [GSD-T READER CONTRACT] — one line pointing at the Output Style rules (M93).
  *
  * Wrong-app guard (runs first): asks Haiku which registered app the prompt is
  * for; another app → block with a red message and the prompt to paste there.
@@ -28,6 +28,8 @@ const OVERRIDE_PREFIX = "---";
 const OVERRIDE_RE = /^\s*---/;
 const CHILD_ENV = "GSDT_APP_GUARD_CHILD"; // set on the guard's own model call
 const CHECK_TIMEOUT_MS = 20000;           // Claude Code kills prompt hooks at 30s
+const POLL_EVENT_SOURCE = "poll_event";   // Code Mode: output of background code, not a typed prompt
+const CODE_MODE_ENV = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"; // Code Mode does not run with -p
 const RED = "\x1b[31m";
 const RESET = "\x1b[0m";
 
@@ -169,7 +171,7 @@ function askModel(text) {
     "--setting-sources", "", "--tools", "", "--no-session-persistence",
   ], {
     input: text, cwd: os.tmpdir(), encoding: "utf8", timeout: CHECK_TIMEOUT_MS,
-    maxBuffer: 10 * 1024 * 1024, env: { ...process.env, [CHILD_ENV]: "1" },
+    maxBuffer: 10 * 1024 * 1024, env: { ...process.env, [CHILD_ENV]: "1", [CODE_MODE_ENV]: "0" },
   });
   if (r.error && r.error.code === "ETIMEDOUT") throw new Error(`model call timed out after ${CHECK_TIMEOUT_MS / 1000}s`);
   if (r.error) throw new Error(`model call failed: ${r.error.message}`);
@@ -208,6 +210,10 @@ function failMessage(err) {
 // A failed check blocks (no fallback); the original prompt stays shown to copy.
 function wrongAppCheck(input, { home = os.homedir(), ask = askModel, mainRepoRoot = mainRepoRootOf } = {}) {
   const prompt = typeof input.prompt === "string" ? input.prompt : "";
+  // Code Mode sends the output of background code through this hook as
+  // source "poll_event". It is not something the developer typed, so there is
+  // no app to check it against. [RULE] wrong-app-checks-typed-prompts-only
+  if (input.source === POLL_EVENT_SOURCE) return null;
   if (process.env[CHILD_ENV] || !prompt.trim() || isOverride(prompt) || !input.cwd) return null;
   try {
     const apps = readRegistry(home).filter((a) => fs.existsSync(a));
@@ -223,24 +229,14 @@ function wrongAppCheck(input, { home = os.homedir(), ask = askModel, mainRepoRoo
 }
 
 
-// Reader Contract — emitted every turn so the standard is in front of the model
-// each response (not a selective after-the-fact gate). Concise + jargon-free by
-// its own rule. Generic before/after examples teach the shape.
-const READER_CONTRACT = [
-  "[GSD-T READER CONTRACT] Before sending ANY reply, assume your first draft is too wordy and rewrite it tight. Rules:",
-  "• Answer FIRST. No preamble, no restating the question, no narrating what you're about to do (\"let me check…\"). Do the work silently, then give the result.",
-  "• NO PREAMBLES — start with the answer, never a framing phrase. BANNED openers (and anything like them): \"One thing I owe you honestly:\", \"To be honest\", \"Here's the thing\", \"The honest truth is\", \"I'll be straight with you\", \"Let me level with you\", \"Full transparency:\", \"Real talk\", \"What's worth noting here\", \"The key insight is\", \"Here's what's happening\". Delete the opener and lead with the actual point — if a sentence only announces that a point is coming, cut it.",
-  "• Exception — when you're about to CHANGE code/files: state intent in one line first, so the user can stop a wrong direction.",
-  "• Gloss every code/jargon term in plain words on first use. No bare IDs or acronyms the reader must decode.",
-  "• Bullets/tables over paragraphs. Cut hedging and meta-commentary. Expand only if asked.",
-  "• NO ESTIMATES UNLESS ASKED — never volunteer build cost or build time (builds run on the subscription; developer-days are wrong). Asked how long → estimate YOUR build time, not a person's. Cost only when asked, and only for billed surfaces (API key, paid service).",
-  "• SIMPLY STATED (applies to conversational narration too, not just formal deliverables). Every word load-bearing; logic in a straight line; the load-bearing point FIRST, not buried after justification. If you can't state it cleanly, the THINKING isn't done — re-think, don't re-word (a muddled sentence is a muddled understanding, and that ships bugs). Do NOT narrate the explanation (\"it matters that I say why…\") — just give it. Do NOT reach for a clever phrase that obscures (\"a fallback in reverse\") when a plain one is clearer. \"Too sophisticated to simplify\" is banned.",
-  "EXAMPLES (before → after):",
-  "• \"That's a great question, and it touches on something subtle. Let me look into how the cache works before I answer…\" → \"The cache lives in memory, cleared on restart.\"",
-  "• \"There are a few moving parts here. First, I want to make sure I understand the goal, because X has a gotcha…\" → \"Set X in .env. Gotcha: also add the localhost redirect URI or it rejects.\"",
-  "• \"Good catch — I conflated two things. Here's the honest correction: the files actually stack rather than overwrite…\" → \"You're right — files stack, they don't overwrite.\"",
-  "• (jargon + buried point + self-narration) \"The incomplete-identity quarantine at egress-client.ts:217 is now unreachable for seller chatter — but I'm keeping it, and it matters that I say why rather than quietly deleting it… Removing it would be a fallback in reverse…\" → \"Keeping a safety check that no longer trips — turning it into a loud alarm. Its bug is fixed so it never fires now, but deleting it would drop protection against a future malformed record (and another code path still uses it). So it stays, now as a loud 'this should never happen' alarm instead of a silent skip.\"",
-].join("\n");
+// Reader Contract — one line every turn that points at the standing rules.
+// The rules themselves live in the Output Style section of ~/.claude/CLAUDE.md
+// (templates/CLAUDE-global.md); repeating them here on every prompt made three
+// copies of one rule set. [RULE] reader-contract-points-not-repeats
+const READER_CONTRACT =
+  "[GSD-T READER CONTRACT] Follow the Output Style rules in ~/.claude/CLAUDE.md: " +
+  "answer first (one line of intent first before a change), simply stated, " +
+  "jargon glossed on first use, no estimates unless asked.";
 
 // Demo videos — any request for one goes through the /gsd-t-demo-videos
 // pipeline, never an ad-hoc recording. Detected from the prompt text so the
@@ -313,10 +309,7 @@ process.stdin.on("end", () => {
   // [GSD-T NOW] format is date-guard-invariant: NEVER alter it.
   process.stdout.write(`[GSD-T NOW] ${liveTimestamp()}\n`);
 
-  // Reader Contract — injected EVERY turn, EVERY project (M93). The deterministic
-  // brevity gate was retired (it could only ever be selective); this puts the
-  // standard in front of the model each turn instead. Assume the first draft is
-  // wordy; rewrite it tight before sending.
+  // Reader Contract pointer — every turn, every project (M93).
   process.stdout.write(READER_CONTRACT + "\n");
 
   const demo = demoVideoSignal(hookInput.prompt);

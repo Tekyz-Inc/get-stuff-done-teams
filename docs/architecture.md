@@ -73,7 +73,7 @@ Only `gsd-t-scan.workflow.js` and `gsd-t-debug.workflow.js` remain. Command file
 **Sandbox invariant:** the Workflow runtime provides only `agent`, `parallel`, `pipeline`, `log`, `phase`, `budget`, `args`; no `require` / `fs` / `path` / `child_process` / `process`, and `args` arrives as a JSON string. Each script parses `args` itself and runs every CLI call inside an `agent()`'s Bash. Lint: `test/m71-workflow-runtime-native-lint.test.js`.
 
 - **Scan** — preflight → volume probe → graph wiring (index if absent, structural slice) → line-budgeted slices (`bin/gsd-t-slice-budget.cjs`; a failure halts) → deep finder per slice + verify → synthesis (archive prior register, write new one) → consolidation → living docs + dimension files + plain-English companion.
-- **Debug** — graph localize (blast-radius + who-calls) → cycle 1 → cycle 2 (sees cycle 1's failed hypothesis) → `needs-human`. Both cycles on `opus`. The two-cycle cap is the loop itself. After a fix, touched files are re-indexed.
+- **Debug** — graph localize (blast-radius + who-calls) → cycle 1 → cycle 2 (sees cycle 1's failed hypothesis) → `needs-human`. Both cycles run on the session's model. The two-cycle cap is the loop itself. After a fix, touched files are re-indexed.
 
 ### Worktrees
 

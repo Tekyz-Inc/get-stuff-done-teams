@@ -109,12 +109,22 @@ test("the UserPromptSubmit hook emits the [GSD-T READER CONTRACT] block every tu
 
 // ── No unasked estimates (v6 slim-down dropped the old Effort Estimates section) ──
 
-test("the global template and the every-turn contract both forbid unasked estimates", () => {
+test("the global template forbids unasked estimates and the every-turn pointer names the rule", () => {
   const region = readerContractRegion(readBody(CLAUDE_GLOBAL));
   assert.match(region, /No estimates unless asked/, "Output Style must carry the no-estimates rule");
   assert.match(region, /Claude's own build time, not a person's/);
   const { spawnSync } = require("node:child_process");
   const r = spawnSync(process.execPath, [AUTO_ROUTE], { input: JSON.stringify({ prompt: "hi", cwd: ROOT }), encoding: "utf8" });
-  assert.match(r.stdout, /NO ESTIMATES UNLESS ASKED/, "the per-prompt contract carries it");
-  assert.match(r.stdout, /estimate YOUR build time, not a person's/);
+  assert.match(r.stdout, /no estimates unless asked/, "the per-prompt pointer names it");
+});
+
+// ── The per-prompt contract points at the rules; it does not repeat them ──────
+
+test("the per-prompt contract is one line that points at the Output Style rules", () => {
+  const { spawnSync } = require("node:child_process");
+  const r = spawnSync(process.execPath, [AUTO_ROUTE], { input: JSON.stringify({ prompt: "hi", cwd: ROOT }), encoding: "utf8" });
+  const lines = r.stdout.split("\n").filter((l) => l.includes("READER CONTRACT") || l.startsWith("•"));
+  assert.equal(lines.length, 1, "one contract line, no bullet list");
+  assert.match(lines[0], /Output Style rules in ~\/\.claude\/CLAUDE\.md/);
+  assert.doesNotMatch(r.stdout, /Do the work silently/, "the model is already quiet in long runs; never ask for silence");
 });
