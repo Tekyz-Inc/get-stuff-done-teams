@@ -1,14 +1,16 @@
 ---------------------------- MODULE RegistryLock ----------------------------
 (* Model of the lock around .gsd-t/worktrees.json.                          *)
 (* Code: bin/gsd-t-worktree-lifecycle.cjs                                    *)
-(*   updateRegistry, tryLock, clearIfOrphaned, pidAlive, writeRegistry.     *)
+(*   updateRegistry, tryLock, writeRegistry.                                *)
+(* clearIfOrphaned was removed from that code; its steps stay here behind   *)
+(* ClearOrphans = TRUE as a control that must break both rules.             *)
 (* Each action below is ONE file-system call in that code, so anything the  *)
 (* code does in two calls can be interleaved here by another writer.        *)
 (* Every writer is its own process (one `gsd-t` run) recording one branch.  *)
 
 CONSTANTS
   Writers,       \* the processes calling recordWorktree at the same time
-  ClearOrphans,  \* TRUE = the code as written; FALSE = tryLock without clearIfOrphaned
+  ClearOrphans,  \* FALSE = the code as written; TRUE = the removed clearIfOrphaned (control)
   NoPid          \* "no pid in the lock file" / "no lock file"
 
 VARIABLES
@@ -34,6 +36,8 @@ Init ==
   /\ snap = [w \in Writers |-> {}]
 
 \* tryLock: fs.openSync(lock, 'wx') — creates the file or fails with EEXIST.
+\* On EEXIST the code returns null, pauses and tries again; it touches the
+\* lock file in no other way. (The control goes on to clearIfOrphaned.)
 TryOpen(w) ==
   /\ pc[w] = "try"
   /\ IF lock = Absent
@@ -51,6 +55,7 @@ WritePid(w) ==
   /\ pc' = [pc EXCEPT ![w] = "read"]
   /\ UNCHANGED <<seen, registry, snap>>
 
+\* CONTROL ONLY (removed code), this action and the next three.
 \* clearIfOrphaned: fs.existsSync(lock). Gone -> return, pause, try again.
 Exists(w) ==
   /\ pc[w] = "exists"
@@ -105,6 +110,7 @@ Write(w) ==
 
 \* updateRegistry finally: fs.unlinkSync(lock) — by path, so it removes
 \* another writer's lock if this one's was taken, and throws if none is there.
+\* In the code as written only this step removes a lock, so neither happens.
 Unlock(w) ==
   /\ pc[w] = "unlock"
   /\ IF lock = Absent
