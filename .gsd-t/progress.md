@@ -2,8 +2,8 @@
 
 ## Project: GSD-T Framework (@tekyzinc/gsd-t)
 ## Status: ✅ ACTIVE — last shipped v6.0.10 (2026-10-11): **M120 GSD-T v6 slim-down COMPLETE** — execution pipeline removed (59 → 18 commands, ~129K lines cut); kept graph, no-fallback, date guard, architect, new opt-in red team, debug halt, worktrees, env registry, Playwright rules, demo videos, estimates. Retired files are moved to dated backups, never deleted. Next: v6.1 — `gsd-t link-config-dir` (per-account Claude config dirs), faster scan, estimate-rescale rethink, solo story flow (pilot project to be chosen — not FlyLingo, which the dev team is building).
-## Date: 2026-11-28 15:20 PST
-## Version: 6.7.10
+## Date: 2026-11-28 17:27 PST
+## Version: 6.8.10
 
 ## Current Milestone
 
@@ -49,6 +49,7 @@ Older milestones (M33 and earlier) archived under `.gsd-t/milestones/` — see d
 <!-- No active blockers -->
 
 ## Decision Log
+- 2026-11-28 17:27: [release] GitHub publishing, hook retirement and hook fixes (v6.8.10) — first release through .github/workflows/publish.yml. v6.7.10 was not published: on the GitHub runner one test of the Grep intercept failed, and this release deletes that hook and its tests. Suite 1290 pass, 0 fail, 3 skipped.
 - 2026-11-28 17:22: [refactor] Three hooks retired on David's "You can remove those hooks." (branch hook-fixes, not released) — the Read intercept (Claude Code rejected its note all 530 times in 60 days), the Grep intercept (0 replacements; the search guard blocks first) and the end-of-reply graph-use report (no change in graph use). Scripts and their tests deleted; markers moved to RETIRED_V6 so install/update remove them from every machine. bin/gsd-t-grep-classifier.cjs is now used only by tests and was kept.
 - 2026-11-28 17:21: [feature] npm publishing moves to GitHub (trusted publishing) on David's "Set up GitHub Publish for the Future." — npm requires a security-key approval for every local publish (enforced since 2025-12-09; skip-two-factor tokens stop publishing in January 2027). .github/workflows/publish.yml publishes on a version tag or by hand for an existing tag; /cpua Step 5 waits for that run instead of running npm publish. Needs the trusted publisher added once on npmjs.com.
 - 2026-11-28 17:13: [fix] Three hooks from the 60-day hook audit (branch hook-fixes, not released). Update check: its registry lookup had a syntax error, so it never saw a new version and always printed CURRENT; fixed, and a failed lookup now prints UPDATE CHECK FAILED with the reason. Helper decision check: silent for a helper that ends on a StructuredOutput call (all 435 no-reply-text cases were this); any other ending with no reply text is still reported. Wrong-app check: a failed model call shows the model program's own message (77 of 91 failures were usage limits, cut off by a 200-character tail). Suite 1324 pass, 0 fail, 3 skipped.

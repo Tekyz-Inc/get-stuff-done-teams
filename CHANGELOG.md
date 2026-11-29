@@ -2,6 +2,22 @@
 
 All notable changes to GSD-T are documented here. Updated with each release.
 
+## [6.8.10] - 2026-11-28
+
+### Changed — GitHub publishes to npm; three hooks retired; three hooks fixed
+
+npm requires the account owner to approve every publish from a laptop with a security key, and tokens that skip that stop publishing in January 2027. A GitHub workflow that npm trusts now publishes with no token and no approval. A 60-day audit of hook activity found three hooks with no effect and three with defects. 6.6.10 and 6.7.10 were tagged but never reached npm; this release carries their changes too.
+
+- `.github/workflows/publish.yml`: publishes on a version tag (trusted publishing), or by hand for an existing tag
+- `commands/cpua.md`: Step 5 waits for the GitHub publish run; it no longer runs `npm publish`
+- Retired: `scripts/gsd-t-read-intercept.js` (Claude Code rejected its note every time), `scripts/gsd-t-graph-intercept.js` (the search guard blocks first; 0 replacements), `scripts/gsd-t-graph-use-report.js` (no change in graph use). `gsd-t install` and `update` remove them from every machine
+- `scripts/gsd-t-update-check.js`: its registry lookup had a syntax error, so it never saw a new version and always printed CURRENT; fixed, and a failed lookup prints UPDATE CHECK FAILED with the reason
+- `scripts/gsd-t-never-wait.js`: the helper decision check is silent for a helper that ends on structured output (nothing to check); any other ending with no reply text is still reported
+- `scripts/gsd-t-auto-route.js`: a failed wrong-app check shows the model program's own message, not a cut-off tail
+- `test/update-check.test.js`, `test/graph-hooks-retired.test.js`, additions to `test/never-wait.test.js` and `test/wrong-app-guard.test.js`
+
+Behaviour change: with the update check working again, a session start installs a newer GSD-T version when one exists, as the hook was designed to.
+
 ## [6.7.10] - 2026-11-28
 
 ### Fixed — worktree registry lock; Added — the red team model-checks timing risks
