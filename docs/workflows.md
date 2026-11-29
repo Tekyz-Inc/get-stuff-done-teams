@@ -98,4 +98,4 @@ Semver with a two-digit patch (reset to 10). Version lives in `package.json`, `p
 
 ### Publish (this repo)
 
-`/cpua`: `npm test` → bump version + CHANGELOG + progress.md → commit → tag + push → `npm publish` → poll until the registry serves the tarball → clean npm cache → install by tarball → verify the installed version on disk → `gsd-t install` → `update-all` → re-check. Any step that reports success without the change landing halts.
+`/cpua`: `npm test` → bump version + CHANGELOG + progress.md → commit → tag + push → GitHub workflow `publish.yml` publishes to npm (trusted publishing) → poll until the registry serves the tarball → clean npm cache → install by tarball → verify the installed version on disk → `gsd-t install` → `update-all` → re-check. Any step that reports success without the change landing halts.

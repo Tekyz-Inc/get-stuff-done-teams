@@ -28,7 +28,7 @@
 | PseudoCode style | `gsd-t pseudocode-style --doc <f> \| --dir <d>` |
 | Install check | `gsd-t install-check --project <dir> [--check]` |
 | Unit tests | `npm test` |
-| Publish | `/cpua` (never bare `npm publish`) |
+| Publish | `/cpua` pushes the version tag; `.github/workflows/publish.yml` publishes to npm by trusted publishing (never bare `npm publish`) |
 
 ---
 

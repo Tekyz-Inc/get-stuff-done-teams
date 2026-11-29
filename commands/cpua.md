@@ -109,20 +109,27 @@ gsd-t worktrees release-check
 
 It pushes each local branch holding commits that are on no remote, and exits 1 when a push fails or an integration branch (one other branches merge into) is ahead of `main` with no recorded reason. Exit 1 → HALT before publishing and show its output. To keep an integration branch off `main` on purpose, the user records why: `gsd-t worktrees set <branch> --reason "…"`.
 
-## Step 5: Publish to npm
+## Step 5: GitHub publishes to npm
+
+Never run `npm publish` from this machine: npm requires the account owner to approve every local publish with a security key. The tag pushed in Step 4 starts `.github/workflows/publish.yml`, which npm trusts to publish with no token and no approval (trusted publishing). Wait for it — as ONE Bash call with `run_in_background: true`:
 
 ```bash
-npm publish --access public 2>&1 | tail -10
+sleep 20
+RUN=$(gh run list --workflow publish.yml --branch v{NEW_VERSION} --limit 1 --json databaseId --jq ".[0].databaseId")
+[ -n "$RUN" ] || { echo "HALT: no publish run started for v{NEW_VERSION}"; exit 1; }
+gh run watch "$RUN" --exit-status || { gh run view "$RUN" --log-failed | tail -40; echo "HALT: the publish run failed"; exit 1; }
+[ "$(npm view @tekyzinc/gsd-t@{NEW_VERSION} version)" = "{NEW_VERSION}" ] || { echo "HALT: the run passed but npm does not list {NEW_VERSION}"; exit 1; }
 ```
 
-Verify the output shows `+ @tekyzinc/gsd-t@{NEW_VERSION}`. If publish fails:
-- Auth issue → tell user to `npm login` and retry
-- Version already published → version bump was wrong; redo Step 2 with a higher version
-- Network → retry once, then surface the error
+If it halts:
+- Tests failed in the run → fix, then release a new patch version (never move a pushed tag)
+- npm refused the workflow (trusted publisher missing or changed) → the account owner re-adds it on npmjs.com: package → Settings → Trusted Publisher → GitHub Actions → `Tekyz-Inc` / `get-stuff-done-teams` / `publish.yml`
+- Version already published → the bump was wrong; redo Step 2 with a higher version
+- To publish an existing tag again after a fix on the npm side: `gh workflow run publish.yml -f tag=v{NEW_VERSION}`
 
 ## Step 6: Update global install + propagate to projects
 
-Run this whole block as ONE Bash call with `run_in_background: true` — the tarball wait takes about 5 minutes, and the build-speed guard blocks a foreground wait loop over a minute. You are notified when it ends; then read its output.
+Run this whole block as ONE Bash call with `run_in_background: true`, after Step 5 has ended — the tarball wait takes about 5 minutes, and the build-speed guard blocks a foreground wait loop over a minute. You are notified when it ends; then read its output.
 
 ```bash
 G="$(npm root -g)/@tekyzinc/gsd-t"
