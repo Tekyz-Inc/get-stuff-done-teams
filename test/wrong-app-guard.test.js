@@ -201,3 +201,14 @@ test('hook: the helper model call runs with Code Mode off', () => {
   });
   assert.match(out, /^\[GSD-T NOW\]/, 'the check passed, so the helper saw Code Mode off');
 });
+
+test('check: a failed model call is reported in the model program\'s own words, not a cut-off tail', () => {
+  const { failureText } = require('../scripts/gsd-t-auto-route.js');
+  const limit = 'You\'ve hit your session limit · resets 4:20am (America/Los_Angeles)';
+  const frames = [
+    JSON.stringify({ type: 'system', subtype: 'init' }),
+    JSON.stringify({ type: 'result', is_error: true, result: limit, duration_ms: 1829, session_id: 'x'.repeat(300) }),
+  ].join('\n');
+  assert.strictEqual(failureText(frames), limit);
+  assert.strictEqual(failureText('claude: something broke before any frame'), 'claude: something broke before any frame');
+});

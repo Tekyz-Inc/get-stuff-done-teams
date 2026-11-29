@@ -456,3 +456,22 @@ test('install registers every hook on its event with the right matcher; uninstal
     assert.ok(!fs.existsSync(path.join(t.home, '.claude', 'gsd-t-questions-on')));
   } finally { t.rm(); }
 });
+
+test('helper decision check: a helper that ends on structured output has nothing to check; any other ending with no reply text is reported', () => {
+  const t = sandbox();
+  try {
+    const base = { hook_event_name: 'SubagentStop', session_id: SID, cwd: t.root, stop_hook_active: false };
+    const structured = path.join(t.root, 'structured.jsonl');
+    fs.writeFileSync(structured, [
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'working' }] } },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'StructuredOutput', input: { ok: true } }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', content: 'ok' }] } },
+    ].map((o) => JSON.stringify(o)).join('\n') + '\n');
+    assert.equal(hook(t, 'gsd-t-helper-decision-check.js', Object.assign({ agent_transcript_path: structured }, base)), null);
+
+    const other = path.join(t.root, 'other.jsonl');
+    fs.writeFileSync(other, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: {} }] } }) + '\n');
+    assert.match(hook(t, 'gsd-t-helper-decision-check.js', Object.assign({ agent_transcript_path: other }, base)).systemMessage, /could not run/);
+    assert.match(hook(t, 'gsd-t-helper-decision-check.js', base).systemMessage, /could not run/);
+  } finally { t.rm(); }
+});
