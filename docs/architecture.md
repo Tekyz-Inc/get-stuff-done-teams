@@ -31,9 +31,6 @@ v6 removed the phase pipeline (milestone → partition → plan → execute → 
 | Script | Event / matcher | Role |
 |---|---|---|
 | `gsd-t-graph-search-guard.js` | PreToolUse `Bash\|Grep` | Blocks structural code searches; unclear → block; missing graph → block |
-| `gsd-t-graph-intercept.js` | PostToolUse `Grep` | Replaces a structural grep's output with the graph answer |
-| `gsd-t-read-intercept.js` | PostToolUse `Read` | Appends a `graph body` pointer; never shrinks output |
-| `gsd-t-graph-use-report.js` | Stop | Reports structural work done without graph queries; never blocks |
 | `gsd-t-fallback-guard.js` | PreToolUse `Write\|Edit` | Denies unapproved fallbacks (uses `bin/gsd-t-fallback-detect.cjs`, approvals in `.gsd-t/fallbacks.json`) |
 | `gsd-t-date-guard.js` | PreToolUse `Write\|Edit` | Blocks timestamps > ±5 min from the live clock |
 | `gsd-t-changelog-check.js` | SessionStart | Logs an outside edit to `CLAUDE.md` in `CLAUDE.md updates.md` |
@@ -57,7 +54,7 @@ The guard hooks run from the installed package path. `update-check` and `auto-ro
 | Native module loading (project → global → dev, fail loud) | `bin/gsd-t-require-store.cjs` |
 | Availability probe for workflows | `bin/gsd-t-graph-availability.cjs` |
 | Usage rollup (`graph metrics`) | `bin/gsd-t-graph-metrics-rollup.cjs` |
-| Hook classifiers | `bin/gsd-t-code-search-classifier.cjs` (search guard), `gsd-t-grep-classifier.cjs` (intercept) |
+| Hook classifiers | `bin/gsd-t-code-search-classifier.cjs` (search guard), `gsd-t-grep-classifier.cjs` (its hook, the graph intercept, is retired; no hook uses it) |
 
 - Store: `.gsd-t/graphDB/` — `graph.db` (+ WAL/SHM), SCIP indexes, `logs/graph-events-NNN.jsonl` telemetry (`GSDT_GRAPH_TELEMETRY=0` disables).
 - Accuracy tiers per file: tree-sitter floor, compiler-accurate, compiler-partial, SCIP-missing.
@@ -155,7 +152,7 @@ One object in `bin/gsd-t.js` drives every retirement: commands, `~/.claude/bin` 
 
 **Halts, not fallbacks.** `preflightGlobal` (install / update) and `haltOnSymlinks` (also at the top of the project sweep) stop with a `Fix:` line before any change when settings.json is not an object of hook arrays, a path GSD-T would write / copy over / move — or a directory between it and `~/.claude` / the project — is a symlink, or CLAUDE.md markers are malformed (`claudeMdProblem`). A failed copy or move throws: no "Installation Complete!", version file not advanced, so the next run retries.
 
-**One hook registrar.** `upsertGsdtHook` registers every GSD-T hook (guards, intercepts, use report, changelog hooks, install-heal, update-check, auto-route): one entry per script on its intended event, copies on other events removed, SessionStart matcher `""`, user groups never re-matched. `normalizeHookCommand` rewrites every spelling of a script path (quotes, `~`, `$HOME`, `${HOME}`, `"$HOME"/…`, the absolute or real home path, the `$(npm root -g)/@tekyzinc/gsd-t/scripts/` wrapper) to one form, and `gsdtScriptRefs` matches only `~/.claude/scripts/[hooks/]gsd-t-*` or the package scripts dir — a user hook running a same-named script from its own repo is not ours. **Invariant:** after install no hook or statusLine names a GSD-T script that does not exist; a run that would break it halts before any change, and the end of the run re-checks it.
+**One hook registrar.** `upsertGsdtHook` registers every GSD-T hook (guards, changelog hooks, install-heal, update-check, auto-route): one entry per script on its intended event, copies on other events removed, SessionStart matcher `""`, user groups never re-matched. `normalizeHookCommand` rewrites every spelling of a script path (quotes, `~`, `$HOME`, `${HOME}`, `"$HOME"/…`, the absolute or real home path, the `$(npm root -g)/@tekyzinc/gsd-t/scripts/` wrapper) to one form, and `gsdtScriptRefs` matches only `~/.claude/scripts/[hooks/]gsd-t-*` or the package scripts dir — a user hook running a same-named script from its own repo is not ours. **Invariant:** after install no hook or statusLine names a GSD-T script that does not exist; a run that would break it halts before any change, and the end of the run re-checks it.
 
 ## Configuration Model
 

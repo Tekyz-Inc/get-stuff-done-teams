@@ -164,6 +164,18 @@ function parseVerdict(text, apps, current) {
   throw new Error(`model named an app that is not registered: ${app.slice(0, 120)}`);
 }
 
+// Why the model call failed, in the model program's own words: the "result"
+// text of its last frame ("You've hit your session limit · resets 4:20am").
+// Output with no such frame is shown by its last 200 characters.
+function failureText(output) {
+  const lines = String(output).trim().split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = lines[i].match(/"result":("(?:[^"\\]|\\.)*")/);
+    if (m) return JSON.parse(m[1]).slice(0, 200);
+  }
+  return String(output).trim().slice(-200);
+}
+
 // Haiku on the subscription login: no settings hooks, no tools, no saved session.
 function askModel(text) {
   const r = spawnSync("claude", [
@@ -175,7 +187,7 @@ function askModel(text) {
   });
   if (r.error && r.error.code === "ETIMEDOUT") throw new Error(`model call timed out after ${CHECK_TIMEOUT_MS / 1000}s`);
   if (r.error) throw new Error(`model call failed: ${r.error.message}`);
-  if (r.status !== 0) throw new Error(`model call exited ${r.status}: ${(r.stderr + r.stdout).trim().slice(-200)}`);
+  if (r.status !== 0) throw new Error(`model call exited ${r.status}: ${failureText(r.stderr + r.stdout)}`);
   const frames = r.stdout.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
   const result = frames.find((f) => f.type === "result");
   if (!result) throw new Error("model call returned no result");
@@ -318,7 +330,7 @@ process.stdin.on("end", () => {
 });
 }
 
-module.exports = {
+module.exports = { failureText,
   recentConversation,
   liveTimestamp, demoVideoSignal,
   isOverride, findCurrentApp, appDescription, classifierPrompt, parseVerdict, blockMessage, wrongAppCheck,

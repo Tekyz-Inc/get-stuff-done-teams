@@ -397,13 +397,28 @@ function checkDecisions(payload) {
 
 // While questions are off: a failing reply goes back once, then David is warned.
 // A crash here would waive the check silently, so it becomes the warning.
+// A Workflow helper given a schema ends on a StructuredOutput tool call: its
+// result is data, with no reply text and so no "Decisions made" list to check.
+// Measured 2026-11-28: all 435 "no reply text" cases in 60 days were this ending.
+// Any other ending with no reply text is still reported as a failed check.
+function endedOnStructuredOutput(agentTranscriptPath) {
+  if (typeof agentTranscriptPath !== "string" || !fs.existsSync(agentTranscriptPath)) return false;
+  const assistant = transcriptLines(agentTranscriptPath).filter((o) => o.type === "assistant");
+  const last = assistant[assistant.length - 1];
+  const content = last && last.message && last.message.content;
+  return Array.isArray(content) && content.some((c) => c.type === "tool_use" && c.name === "StructuredOutput");
+}
+
 function decisionHook() {
   let problems;
   let payload = {};
   try {
     payload = readPayload();
     if (questionsOn(payload.session_id)) return;
-    if (typeof payload.last_assistant_message !== "string") throw new Error("Claude Code sent no reply text to check");
+    if (typeof payload.last_assistant_message !== "string") {
+      if (endedOnStructuredOutput(payload.agent_transcript_path)) return;
+      throw new Error("Claude Code sent no reply text to check");
+    }
     problems = checkDecisions(payload);
   } catch (e) {
     emit({ systemMessage: "GSD-T: the decision check could not run, so this reply's decisions are unchecked: " + e.message });

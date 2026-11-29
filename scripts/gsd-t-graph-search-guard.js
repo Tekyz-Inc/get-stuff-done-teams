@@ -34,8 +34,9 @@
  *
  * WHAT IT CANNOT SEE, STATED PLAINLY: it governs tool calls, not reasoning.
  * Reading a file end to end to work out who calls something leaves no pattern
- * for any guard to match. The Stop-time check (gsd-t-graph-use-report.js) is
- * what covers that, by comparing structural work against graph queries issued.
+ * for any guard to match. Nothing covers that today: the Stop-time report that
+ * tried (gsd-t-graph-use-report.js) was retired on 2026-11-28 because its
+ * message did not change graph use.
  *
  * --- Stdin (Claude Code PreToolUse payload) --------------------------------
  *   { "tool_name": "Bash"|"Grep", "cwd": "...",

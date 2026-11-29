@@ -22,7 +22,6 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const GUARD = path.join(__dirname, "..", "scripts", "gsd-t-graph-search-guard.js");
-const REPORT = path.join(__dirname, "..", "scripts", "gsd-t-graph-use-report.js");
 const { classifySearch } = require("../bin/gsd-t-code-search-classifier.cjs");
 
 // A project with a .gsd-t dir and a graph store, so the guard is in scope.
@@ -225,7 +224,7 @@ test("M117: an unreadable gate config blocks rather than assuming on or off", ()
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-// --- The block is recorded, so the Stop-time report can see it ------------
+// --- The block is recorded in the graph ledger ------------------------------
 
 test("M117: a block is written to the graph ledger", () => {
   const root = makeProject();
@@ -238,37 +237,5 @@ test("M117: a block is written to the graph ledger", () => {
     assert.strictEqual(ev.kind, "search-blocked");
     assert.strictEqual(ev.verdict, "structural");
     assert.strictEqual(ev.consumer, "search-guard");
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
-});
-
-test("M117: the Stop report speaks up when structural work happened with no graph query", () => {
-  const root = makeProject();
-  try {
-    const ledger = path.join(root, ".gsd-t", "graphDB", "logs", "graph-events-001.jsonl");
-    fs.writeFileSync(ledger, JSON.stringify({
-      kind: "search-blocked", ts: new Date().toISOString(),
-      program: "grep", verdict: "structural", patternShape: "someSymbol", consumer: "search-guard",
-    }) + "\n");
-
-    const r = spawnSync(process.execPath, [REPORT], {
-      input: JSON.stringify({ cwd: root }), encoding: "utf8",
-    });
-    assert.match(r.stdout, /GSD-T GRAPH/, "the blind spot the guard cannot see must be said out loud");
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
-});
-
-test("M117: the Stop report stays quiet when the graph was actually queried", () => {
-  const root = makeProject();
-  try {
-    const ledger = path.join(root, ".gsd-t", "graphDB", "logs", "graph-events-001.jsonl");
-    const now = new Date().toISOString();
-    fs.writeFileSync(ledger,
-      JSON.stringify({ kind: "search-blocked", ts: now, verdict: "structural" }) + "\n" +
-      JSON.stringify({ kind: "query", ts: now, verb: "who-calls" }) + "\n");
-
-    const r = spawnSync(process.execPath, [REPORT], {
-      input: JSON.stringify({ cwd: root }), encoding: "utf8",
-    });
-    assert.strictEqual(r.stdout.trim(), "", "nagging a session that complied trains dismissal");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

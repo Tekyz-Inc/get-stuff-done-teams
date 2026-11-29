@@ -406,20 +406,6 @@ function getInstalledCommands() {
   }
 }
 
-// M97 — graph-intercept PostToolUse hook on Grep. Runs from the global package;
-// the script itself fails-open (no-op) in non-GSD-T projects / projects without a
-// graph, so it is safe to register globally with a Grep matcher.
-const GRAPH_INTERCEPT_HOOK_MARKER = "gsd-t-graph-intercept";
-const GRAPH_INTERCEPT_HOOK_COMMAND =
-  'bash -c \'[ -f "$(npm root -g)/@tekyzinc/gsd-t/scripts/gsd-t-graph-intercept.js" ] && node "$(npm root -g)/@tekyzinc/gsd-t/scripts/gsd-t-graph-intercept.js" || true\'';
-
-// M98 — read-intercept PostToolUse hook on Read. Same global-safe pattern as the
-// M97 grep-intercept: the script fails-open (no-op) in non-GSD-T projects / projects
-// without a graph / non-code reads, so it is safe to register globally with a Read matcher.
-const READ_INTERCEPT_HOOK_MARKER = "gsd-t-read-intercept";
-const READ_INTERCEPT_HOOK_COMMAND =
-  'bash -c \'[ -f "$(npm root -g)/@tekyzinc/gsd-t/scripts/gsd-t-read-intercept.js" ] && node "$(npm root -g)/@tekyzinc/gsd-t/scripts/gsd-t-read-intercept.js" || true\'';
-
 // ─── M106 Fallback guard (PreToolUse Write|Edit) ────────────────────────────
 // Denies a write that introduces a fallback the user never approved. NO `|| true`
 // here, unlike the worktree guard: if this script is missing, the shell must fail
@@ -434,18 +420,10 @@ const FALLBACK_HOOK_COMMAND =
 // graph command that answers it. NO `|| true`, for the same reason as the
 // fallback guard: a missing script must fail loudly, not silently re-open the
 // hole. The hole it closes is specific — the Grep-tool and Read-tool hooks
-// never fired, because bypass mode routes every search through Bash.
+// (since retired) never fired, because bypass mode routes every search through Bash.
 const GRAPH_SEARCH_HOOK_MARKER = "gsd-t-graph-search-guard";
 const GRAPH_SEARCH_HOOK_COMMAND =
   'node "$(npm root -g)/@tekyzinc/gsd-t/scripts/gsd-t-graph-search-guard.js"';
-
-// ─── M117 Graph use report (Stop) ───────────────────────────────────────────
-// Reports a turn that hit structural questions and never asked the graph. It
-// reports rather than blocks: a Stop hook fires after the work is done, so
-// blocking there punishes rather than redirects. Prevention is the guard above.
-const GRAPH_USE_REPORT_MARKER = "gsd-t-graph-use-report";
-const GRAPH_USE_REPORT_COMMAND =
-  'bash -c \'[ -f "$(npm root -g)/@tekyzinc/gsd-t/scripts/gsd-t-graph-use-report.js" ] && node "$(npm root -g)/@tekyzinc/gsd-t/scripts/gsd-t-graph-use-report.js" || true\'';
 
 // ─── M108 Install self-heal (SessionStart) ──────────────────────────────────
 // Checks the project's tools before any work starts, restores what is missing,
@@ -456,9 +434,6 @@ const INSTALL_HEAL_MARKER = "gsd-t-install-heal";
 const INSTALL_HEAL_COMMAND =
   'bash -c \'[ -f "$(npm root -g)/@tekyzinc/gsd-t/scripts/gsd-t-install-heal.js" ] && node "$(npm root -g)/@tekyzinc/gsd-t/scripts/gsd-t-install-heal.js" || true\'';
 
-// M97 — register the graph-intercept PostToolUse hook (matcher "Grep").
-// Idempotent: find-by-marker, refresh stale command, else add. Mirrors the
-// context-meter installer. The script fails-open so this is safe globally.
 // ─── Date guard + CLAUDE.md changelog hooks ─────────────────────────────────
 // Registered the same way as the fallback guard: run from the global package,
 // no `|| true`, so a missing script fails loudly instead of silently turning
@@ -528,8 +503,7 @@ const E2E_RECORD_FAILED_COMMAND =
 
 // Every hook GSD-T registers today. Uninstall removes exactly these.
 const GSDT_HOOK_MARKERS = [
-  GRAPH_INTERCEPT_HOOK_MARKER, READ_INTERCEPT_HOOK_MARKER, FALLBACK_HOOK_MARKER,
-  GRAPH_SEARCH_HOOK_MARKER, GRAPH_USE_REPORT_MARKER, INSTALL_HEAL_MARKER,
+  FALLBACK_HOOK_MARKER, GRAPH_SEARCH_HOOK_MARKER, INSTALL_HEAL_MARKER,
   DATE_GUARD_MARKER, CHANGELOG_CHECK_MARKER, CHANGELOG_POST_EDIT_MARKER, WORKTREE_CHECK_MARKER,
   BUILD_SPEED_GUARD_MARKER, E2E_RECORD_MARKER, E2E_RECORD_FAILED_MARKER,
   NEVER_WAIT_MARKER, NO_QUESTIONS_MARKER, HELPER_BRIEF_MARKER, MCP_INPUT_DECLINE_MARKER, QUESTION_STOP_MARKER, DECISION_CHECK_MARKER, HELPER_DECISION_CHECK_MARKER, INVENTION_GUARD_MARKER,
@@ -648,6 +622,9 @@ const RETIRED_V6 = {
     "hooks/gsd-t-conversation-capture.js": ["data (not just tokens — that's the job of `gsd-t-in-session-usage-hook.js`)."],
     "hooks/gsd-t-in-session-usage-hook.js": ["stdin, resolves the project directory from `payload.cwd`, then delegates to"],
     "hooks/gsd-t-ctx-cue.sh": ["# gsd-t-ctx-cue.sh — GSD-T low-context visual cue (M85)"],
+    "gsd-t-graph-intercept.js": ["from the precomputed code graph and REPLACES the grep output the model sees"],
+    "gsd-t-read-intercept.js": ["this APPENDS a graph note pointing at the precise `graph body <funcId>` slice"],
+    "gsd-t-graph-use-report.js": ["[RULE] use-report-measures-behaviour-not-code-shape"],
   },
   // ~/.claude itself. The status bar script (statusline-command.sh) is NOT
   // retired — installStatusLine() keeps it current.
@@ -664,19 +641,12 @@ const RETIRED_V6 = {
     "gsd-t-conversation-capture", "gsd-t-in-session-usage-hook",
     "gsd-t-compact-detector", "gsd-t-calibration-hook", "gsd-t-dashboard-autostart",
     "gsd-t-architect-oversight-guard", "gsd-t-brevity-guard", "gsd-t-concise-hook",
+    // Retired 2026-11-28 after a 60-day audit showed no effect:
+    "gsd-t-graph-intercept",  // M97 — 0 replacements; the graph search guard blocks those searches first
+    "gsd-t-read-intercept",   // M98 — Claude Code rejected its updatedToolOutput every time
+    "gsd-t-graph-use-report", // M117 — its Stop message did not change graph use
   ],
 };
-
-function configureGraphInterceptHook(settingsPath) {
-  return configureToolHook(settingsPath, "PostToolUse", GRAPH_INTERCEPT_HOOK_MARKER, GRAPH_INTERCEPT_HOOK_COMMAND, "graph-intercept", "Grep");
-}
-
-// M98 — register the read-intercept PostToolUse hook (matcher "Read").
-// Idempotent: find-by-marker, refresh stale command, else add. Mirrors the
-// M97 grep-intercept installer. The script fails-open so this is safe globally.
-function configureReadInterceptHook(settingsPath) {
-  return configureToolHook(settingsPath, "PostToolUse", READ_INTERCEPT_HOOK_MARKER, READ_INTERCEPT_HOOK_COMMAND, "read-intercept", "Read");
-}
 
 // M106 — register the fallback guard on Write|Edit. Same registrar again.
 function configureFallbackGuardHook(settingsPath) {
@@ -729,24 +699,10 @@ function configureNeverWaitHooks(settingsPath) {
   ];
 }
 
-// M117 — register the Stop-time graph use report.
-function configureGraphUseReportHook(settingsPath) {
-  return configureStopHook(
-    settingsPath, GRAPH_USE_REPORT_MARKER, GRAPH_USE_REPORT_COMMAND, "graph use report"
-  );
-}
-
 // M108 — register the install self-heal on SessionStart, so a broken install is
 // repaired before any work begins.
 function configureInstallHealHook(settingsPath) {
   return configureEventHook(settingsPath, "SessionStart", INSTALL_HEAL_MARKER, INSTALL_HEAL_COMMAND, "install self-heal");
-}
-
-
-// Register a Stop hook by marker. Mirrors configureWriteEditHook exactly, on the
-// Stop event instead of PreToolUse.
-function configureStopHook(settingsPath, marker, command, label) {
-  return configureEventHook(settingsPath, "Stop", marker, command, label);
 }
 
 // Register a hook on any event by marker. One registrar for every event, so a
@@ -933,13 +889,6 @@ function upsertGsdtHook(settingsPath, event, marker, command, label, matcher) {
   }
   writeSettingsObject(targetPath, settings);
   return { installed: true, action };
-}
-
-// M98 — remove the GSD-T intercept PostToolUse hooks (grep + read) from settings.json.
-// Same matching as every other GSD-T hook removal; leaves user hooks intact.
-function removeInterceptHooks(settingsPath) {
-  return removeHooksByMarkers(settingsPath || SETTINGS_JSON,
-    [GRAPH_INTERCEPT_HOOK_MARKER, READ_INTERCEPT_HOOK_MARKER]).removed > 0;
 }
 
 // Strip hooks that GSD-T no longer ships. Runs on EVERY install, not only on
@@ -1415,8 +1364,6 @@ async function doInstall(opts = {}) {
   installGlobalBinTools();
 
   heading("Hooks");
-  reportHook(configureGraphInterceptHook(SETTINGS_JSON), "Graph-intercept hook (structural greps consult the code graph — M97)");
-  reportHook(configureReadInterceptHook(SETTINGS_JSON), "Read-intercept hook (structural code reads point at graph body slices — M98)");
   reportHook(configureFallbackGuardHook(SETTINGS_JSON), "Fallback guard (denies a write that adds an unapproved fallback — M106)");
   reportHook(configureDateGuardHook(SETTINGS_JSON), "Date guard (blocks a timestamp that drifts from the live clock)");
   reportHook(configureGraphSearchGuardHook(SETTINGS_JSON), "Graph search guard (blocks a structural code search, names the graph query — M117)");
@@ -1433,7 +1380,6 @@ async function doInstall(opts = {}) {
   reportHook(decisionCheck, "Decision check (a listed decision must quote a real source; sent back once, then you are warned)");
   reportHook(helperDecisionCheck, "Helper decision check (the same check on a helper's report)");
   reportHook(inventionGuard, "Invention guard (denies a write that marks a Claude recommendation without a source)");
-  reportHook(configureGraphUseReportHook(SETTINGS_JSON), "Graph use report (flags a turn that did structural work without asking the graph — M117)");
   reportHook(configureChangelogPostEditHook(SETTINGS_JSON), "CLAUDE.md changelog post-edit hook (M110)");
   // SessionStart entries are put FIRST, so register install-heal last: it then
   // runs before anything else tries to use the tools it repairs.
@@ -3382,10 +3328,6 @@ module.exports = {
   configureChangelogPostEditHook,
   configureWorktreeCheckHook,
   configureNeverWaitHooks,
-  // M97/M98: intercept hook installers
-  configureGraphInterceptHook,
-  configureReadInterceptHook,
-  removeInterceptHooks,
 };
 
 // ─── Main ────────────────────────────────────────────────────────────────────
