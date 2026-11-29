@@ -1,0 +1,62 @@
+# Publishes @tekyzinc/gsd-t to npm with trusted publishing (OIDC): npm trusts
+# this workflow file in this repository, so no token is stored and nobody
+# approves each publish. npm requires: npm >= 11.5.1, Node >= 22.14, a
+# GitHub-hosted runner, and `id-token: write`.
+# npm side (one time, by the account owner): package → Settings → Trusted
+# Publisher → GitHub Actions → Tekyz-Inc / get-stuff-done-teams / publish.yml.
+#
+# Runs when /cpua pushes a version tag. `workflow_dispatch` publishes an
+# existing tag by hand (Actions → Publish to npm → Run workflow → tag).
+name: Publish to npm
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to publish, for example v6.7.10"
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: The tag must match package.json, and npm must support trusted publishing
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          node -e '
+            const v = require("./package.json").version;
+            const tag = process.env.TAG;
+            if (tag !== "v" + v) { console.error(`HALT: tag ${tag} does not match package.json version ${v}`); process.exit(1); }
+            const npmV = require("child_process").execSync("npm --version").toString().trim().split(".").map(Number);
+            const min = [11, 5, 1];
+            for (let i = 0; i < 3; i++) {
+              if (npmV[i] > min[i]) break;
+              if (npmV[i] < min[i]) { console.error(`HALT: npm ${npmV.join(".")} is older than 11.5.1`); process.exit(1); }
+            }
+            console.log(`publishing ${tag} with npm ${npmV.join(".")}`);
+          '
+
+      - run: npm ci
+
+      # prepublishOnly runs the full test suite first; a failing suite stops the publish.
+      - run: npm publish --access public
