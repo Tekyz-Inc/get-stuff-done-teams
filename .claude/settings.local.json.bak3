@@ -1,7 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(ls /Users/david/projects/GSD-T/templates/stacks/*.md)"
-    ]
-  }
-}
