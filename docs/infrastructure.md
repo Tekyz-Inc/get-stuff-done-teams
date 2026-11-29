@@ -97,10 +97,7 @@ Real work happens in a worktree: `~/Worktrees/GSD-T/<branch>/` (v6 was built in 
 | PostToolUseFailure Bash | `gsd-t-e2e-failure-record.js` | Record a failed (non-zero exit) Playwright run |
 | PreToolUse Write\|Edit | `gsd-t-fallback-guard.js` | Block unapproved fallbacks |
 | PreToolUse Write\|Edit | `gsd-t-date-guard.js` | Block stale timestamps |
-| PostToolUse Grep | `gsd-t-graph-intercept.js` | Answer structural greps from the graph |
-| PostToolUse Read | `gsd-t-read-intercept.js` | Point at `graph body` slices |
 | PostToolUse Write\|Edit | `gsd-t-changelog-post-edit.js` | Remind to log CLAUDE.md edits |
-| Stop | `gsd-t-graph-use-report.js` | Report structural work done without the graph |
 
 Guard hooks run from `$(npm root -g)/@tekyzinc/gsd-t/scripts/`. Hooks from earlier versions (heartbeat, context meter, status line, dashboard, in-session probes, architect oversight, brevity guard, worktree guard, …) are removed by install / update / update-all.
 

@@ -76,6 +76,10 @@ The returned `body` is assembled, in order:
 
 ## 3. Read-intercept hook (D3)
 
+> **RETIRED 2026-11-28.** `scripts/gsd-t-read-intercept.js` and its registrar were removed:
+> a 60-day audit showed Claude Code rejected its `updatedToolOutput` every time. Install now
+> removes the hook from `settings.json` (`RETIRED_V6.hookMarkers`). The text below is history.
+
 `scripts/gsd-t-read-intercept.js` — PostToolUse on `Read`. Mirrors the M97 grep-intercept
 install pattern (`bin/gsd-t.js::configureGraphInterceptHook`).
 

@@ -52,6 +52,10 @@ Each line is one JSON object. Three event families share the file; `kind` disamb
 | `addsCount` / `deletesCount` | number\|null | edge deltas on refresh |
 | `reindexedFiles` | string[]\|null | refreshed file list (only when `reindexedCount>0`) |
 
+> **Layers 2a and 2b have no writer since 2026-11-28.** The grep-intercept and read-intercept
+> hooks were retired (`RETIRED_V6.hookMarkers` in `bin/gsd-t.js`), so no new `kind:"grep"` or
+> `kind:"read"` line is written. The schemas stay: ledgers written earlier still hold these lines.
+
 ### Layer 2a — grep-intercept decision (`kind:"grep"`)
 
 | Field | Type | Meaning |
