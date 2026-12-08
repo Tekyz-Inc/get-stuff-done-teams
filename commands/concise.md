@@ -75,9 +75,7 @@ writing a sentence *about* the rewrite, delete it — that sentence is the bug.
 
 - **It cannot unsay the original.** The long version stays above the short one
   in the scrollback; nothing can retract printed text. That is the accepted
-  cost of asking after the fact, and it is why the automatic version of this
-  (the M107 Stop hook) was retired in v5.11.15 — it imposed that cost on every
-  turn, unasked. Here you chose it.
+  cost of asking after the fact. Here you chose it.
 - **It never changes a fact to save words.** A shorter reply that says something
   untrue is a wrong outcome; a long reply is only a poor one.
 - **It does not re-do the work.** If the original was wrong, `/concise` gives you

@@ -9,7 +9,7 @@
  *   - Each workflow script emits exactly one `kind:'wiring'` ledger line call
  *     (structural: the function is defined and the correct consumer label is embedded)
  *   - The scan workflow stamps `graphWiringMode` into its report header string
- *   - A `fallback-announced` mode is visible in the scan header (the NiceNote north-star)
+ *   - The scan has no grep fallback: an unavailable graph halts it (2026-12-08)
  *
  * (The grep-intercept and read-intercept hooks these tests once also covered
  * were retired on 2026-11-28.)
@@ -78,11 +78,14 @@ for (const wf of WORKFLOWS) {
       content.includes("WIRED") || content.includes("wired"),
       `${wf.name} references WIRED mode [RULE] wiring-mode-three-states`
     );
-    // Must reference fallback-announced
-    assert.ok(
-      content.includes("fallback-announced"),
-      `${wf.name} references fallback-announced mode [RULE] wiring-mode-three-states`
-    );
+    // debug records a fallback-announced line through `wiring-log --auto`; scan has no
+    // fallback at all — an unavailable graph halts it (see the halt test below).
+    if (wf.name !== "scan") {
+      assert.ok(
+        content.includes("fallback-announced"),
+        `${wf.name} references fallback-announced mode [RULE] wiring-mode-three-states`
+      );
+    }
   });
 }
 
@@ -98,20 +101,36 @@ test("scan workflow: fmtChunks includes graphWiringMode stamp in header", () => 
   );
 });
 
-test("scan workflow: fmtChunks header includes fallback-announced description", () => {
+test("scan workflow: no grep fallback — an unavailable graph halts the scan", () => {
   const scanPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
   const content = fs.readFileSync(scanPath, "utf8");
-  assert.ok(
-    content.includes("fallback-announced") && content.includes("grep"),
-    "scan header describes fallback-announced as grep-mode fallback (NiceNote north-star)"
-  );
+  assert.ok(!content.includes("fallback-announced"), "scan no longer has a fallback-announced mode [RULE] broken-graph-halts-never-greps");
+  assert.ok(!content.includes("GRAPH-FALLBACK"), "scan no longer announces a grep fallback");
+  const halts = content.split('return { status: "failed", reason: "graph-unavailable"').length - 1;
+  assert.equal(halts, 2, "both unavailable-graph branches (status not ok after the build; all three slice queries unavailable) return failed");
 });
 
-test("scan workflow: all three wiring modes are handled — disabled, fallback-announced, wired", () => {
+test("scan workflow: an absent index is built before the scan halts on it", () => {
+  const scanPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
+  const content = fs.readFileSync(scanPath, "utf8");
+  const build = content.indexOf("await runCliBuild()");
+  const halt = content.indexOf('return { status: "failed", reason: "graph-unavailable"');
+  assert.ok(build !== -1 && halt !== -1 && build < halt, "the build attempt comes before the halt [RULE] scan-builds-index-when-absent");
+});
+
+test("scan workflow: the global graph call uses `graph query`, which prints the JSON envelope", () => {
+  // `gsd-t graph status` prints text for people and `gsd-t graph dead-code` does not exist, so a
+  // project without its own bin copy never reported graph-absent and the index was never built.
+  const scanPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
+  const content = fs.readFileSync(scanPath, "utf8");
+  assert.ok(content.includes("gsd-t graph query ${verb}${targetArg}"), "global branch of runCli calls `gsd-t graph query <verb>`");
+  assert.ok(!content.includes("gsd-t graph ${verb}${targetArg}"), "the text-printing form is gone");
+});
+
+test("scan workflow: both remaining wiring modes are handled — disabled, wired", () => {
   const scanPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
   const content = fs.readFileSync(scanPath, "utf8");
   assert.ok(content.includes('"disabled"'), 'scan handles disabled mode [RULE] wiring-mode-three-states');
-  assert.ok(content.includes('"fallback-announced"'), 'scan handles fallback-announced mode [RULE] wiring-mode-three-states');
   assert.ok(content.includes('"wired"'), 'scan handles wired mode [RULE] wiring-mode-three-states');
 });
 
@@ -130,20 +149,3 @@ test("scan workflow: persistWiringMode called after graphWiringMode='disabled'",
   );
 });
 
-test("scan workflow: persistWiringMode called after graphWiringMode='fallback-announced'", () => {
-  const scanPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
-  const content = fs.readFileSync(scanPath, "utf8");
-  const allFallbackPositions = [];
-  let pos = 0;
-  while ((pos = content.indexOf('"fallback-announced"', pos)) !== -1) {
-    allFallbackPositions.push(pos);
-    pos++;
-  }
-  assert.ok(allFallbackPositions.length >= 1, "fallback-announced referenced at least once");
-  // After at least one fallback-announced assignment, persistWiringMode must appear
-  const found = allFallbackPositions.some((p) => {
-    const slice = content.slice(p, p + 600);
-    return slice.includes("persistWiringMode");
-  });
-  assert.ok(found, "scan calls persistWiringMode after at least one fallback-announced assignment");
-});

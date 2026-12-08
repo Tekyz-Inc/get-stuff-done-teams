@@ -1,37 +1,15 @@
 # GSD-T: Scan — Deep Codebase Analysis and Tech Debt Discovery
 
-> ## ⛔ STOP — READ THIS FIRST. Your ONLY job is to invoke the Workflow tool.
->
-> **You MUST NOT perform the scan yourself.** Do NOT run a volume probe by hand, do NOT
-> "carve the codebase into N slices," do NOT spawn deep-finder agents/teammates yourself,
-> do NOT "skip task-list overhead and drive the fan-out directly," and do NOT fall back to
-> any hand-driven or "proven fallback" pattern. The slicing, fan-out, verify, synthesis, and
-> document stages all happen **inside the Workflow script** — not in your reasoning.
->
-> **The ONLY correct action is exactly two steps (Step 1 + Step 2 below):**
-> 1. Bash: `gsd-t workflow-path scan` → capture the absolute path it prints.
-> 2. Call the **`Workflow`** tool with that `scriptPath` and the `args` shown in Step 2.
->
-> If you find yourself reading source files, counting files, listing routes, or spawning
-> Agent/Task subagents to find tech debt — **STOP. You are doing it wrong.** That work belongs
-> to the Workflow. Hand-driving the scan is a FAILURE: it skips the deterministic
-> synthesis/document/render stages, so it produces an incomplete result (no
-> `.gsd-t/scan/*.md` dimension files, no merged living docs, no plain-English doc).
->
-> The prose below explains what the Workflow does internally — it is **background, not a
-> to-do list for you.** Read it as "what will happen when I call the tool," never as "steps I
-> should execute myself."
+You are the lead agent. Your job is to invoke the packaged scan Workflow: resolve its absolute path, then call the `Workflow` tool (Step 2). Don't run the scan by hand — no volume probe, slicing or finder agents of your own. Slicing, fan-out, verify, synthesis and the document stages run inside the Workflow script; a hand-driven scan skips the deterministic synthesis and document stages and leaves no `.gsd-t/scan/*.md` dimension files, no merged living docs and no plain-English doc.
 
-You are the lead agent. Your sole responsibility is to invoke the canonical scan Workflow (resolve its absolute path in Step 1, then call the `Workflow` tool in Step 2). Everything else is the Workflow's job.
+## What the Workflow does (background, not steps for you)
 
-## What the Workflow does (background — NOT your to-do list)
-
-Replaces the legacy 5-teammate prose scan with a single deterministic, **volume-scaled**, **graph-augmented** Workflow (M94-D6):
+A single deterministic, **volume-scaled**, **graph-augmented** Workflow:
 
 **Graph-wiring (M94 — additive, current scan architecture kept intact):** A `Graph-Wiring` phase runs after the volume probe. When the dependency graph index is live (`gsd-t graph status` returns ok), the Workflow queries the D5 CLI for the pre-computed structural slice (dead-code candidates, dangling references, tightly-coupled file clusters) and **INJECTS** it ADDITIVELY into each deep-finder agent's context. The finders then reason over accurate, deterministic structure rather than LLM-reconstructing relationships from file reads. The `graphMode` arg controls this:
 - `"wired"` (default) — build index if absent, query structural slice, inject into finders. `graphWiring.mode: "wired"` in the result.
 - `"disabled"` — skip all graph calls (the no-graph baseline for AC-4 INSIGHT-delta comparison). `graphWiring.mode: "disabled"` in the result. Zero graph queries fired in this path.
-- Graph unavailable → scan falls back to full grep-mode, **ANNOUNCED** (never silent). `graphWiring.mode: "fallback-announced"` in the result.
+- Index missing → the Workflow builds it (`gsd-t graph index`) and carries on. Graph still unavailable after that (broken, or the build failed) → the scan halts before any finder runs: `status: "failed"`, `reason: "graph-unavailable"`. There is no grep fallback.
 
 The current scan architecture (enumerate + per-file deep-finders) is **KEPT FULLY INTACT** — graph wiring is additive.
 
@@ -92,7 +70,7 @@ The Workflow returns:
   probeTotals: { files, routes, tables, components, ... },
   // M94-D6: graph wiring status — [RULE] scan-injects-structural-slice
   graphWiring: {
-    mode: "wired" | "fallback-announced" | "disabled",
+    mode: "wired" | "disabled",
     structuralSlicePresent: true | false,
     deadCodeCount: 12,              // dead-code candidates injected into finders
     danglingCount: 3,               // dangling-reference edges injected
@@ -103,7 +81,7 @@ The Workflow returns:
 
 - `status === "complete"`: the deep register is written; present the summary (counts + top critical items).
 - `status === "nothing-to-scan"`: the project has no code yet (only documents and GSD-T's own files). Say so in one line and stop — nothing was written.
-- `status === "failed"`: read `reason` — `has-code-check-failed` (could not count the project's code), `preflight-failed`, `no-slices` (probe produced an empty slice list), `slice-budget-failed` (the slice plan could not be measured — scan halted before any finder ran), or `synthesis-failed` (register not written).
+- `status === "failed"`: read `reason` — `has-code-check-failed` (could not count the project's code), `preflight-failed`, `no-slices` (probe produced an empty slice list), `slice-budget-failed` (the slice plan could not be measured — scan halted before any finder ran), `graph-unavailable` (the graph is broken or its build failed — show `detail`, fix with `gsd-t graph status`, then re-run), or `synthesis-failed` (register not written).
 
 Present a summary: headline volume totals, findings by severity, the top critical items, and the archive path. 
 
