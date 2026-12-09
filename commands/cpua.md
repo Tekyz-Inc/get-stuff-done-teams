@@ -32,13 +32,13 @@ Before staging anything:
    git status -s
    git diff --stat
    ```
-3. **Decide the version bump** based on the nature of changes (semver per `~/.claude/CLAUDE.md` § Versioning):
+3. **Decide the version bump** based on the nature of changes (semver per `~/.claude/CLAUDE.md` § Commits):
    - **Patch** (`x.y.10` → `x.y.11`) — bug fix, doc fix, minor improvement
    - **Minor** (`x.y.zz` → `x.(y+1).10`) — new feature, new capability, behavior addition
    - **Major** (`x.y.zz` → `(x+1).0.10`) — breaking change, major rework
    - Patch numbers always ≥ 10 (per the patch-2-digit convention).
    
-   If the bump is ambiguous (e.g., the changes mix bug fix + new feature), ask the user which they want; default to the higher bump if the user doesn't answer immediately.
+   If the bump is ambiguous (e.g., the changes mix bug fix + new feature), take the higher bump and say so in the report.
 
 4. **Stop if any of these are true:**
    - Test suite has failures
@@ -156,13 +156,10 @@ npm install -g "https://registry.npmjs.org/@tekyzinc/gsd-t/-/gsd-t-{NEW_VERSION}
 #    stale global, told 32 projects they were "already current", and overwrote a
 #    hand-patched project file with the old build.
 ON_DISK=$(node -p "require('$G/package.json').version")
-if [ "$ON_DISK" != "{NEW_VERSION}" ]; then
-  echo "global install is $ON_DISK, expected {NEW_VERSION} — removing and reinstalling"
-  npm uninstall -g @tekyzinc/gsd-t; rm -rf "$G"; npm cache clean --force
-  npm install -g "https://registry.npmjs.org/@tekyzinc/gsd-t/-/gsd-t-{NEW_VERSION}.tgz"
-  ON_DISK=$(node -p "require('$G/package.json').version")
-  [ "$ON_DISK" = "{NEW_VERSION}" ] || { echo "HALT: global install still $ON_DISK"; exit 1; }
-fi
+#    A mismatch HALTS. There is no remove-and-reinstall here: a delete on a variable path
+#    inside a compound command is refused by the delete rule, and a retry would hide the cause.
+#    Tell the user to run `npm uninstall -g @tekyzinc/gsd-t`, then rerun this block.
+[ "$ON_DISK" = "{NEW_VERSION}" ] || { echo "HALT: global install is $ON_DISK, expected {NEW_VERSION}"; exit 1; }
 # 3. Refresh the HOME install (commands + ~/.claude/.gsd-t-version) BEFORE propagating.
 #    v5.18.10 (2026-09-03): with the version file still on the old number, `update-all`
 #    reported all 33 projects "already current", copied nothing, and the global package
@@ -202,7 +199,7 @@ If anything failed, surface the specific step + error and tell the user what to 
 
 ## Behavior
 
-- **Always interactive on the version bump decision** — unless the user pre-specified the bump in `$ARGUMENTS` (e.g., `/cpua patch` or `/cpua minor`).
+- **The version bump follows `$ARGUMENTS` when given** (e.g., `/cpua patch` or `/cpua minor`). Otherwise choose it by the Step 1 rules and name the choice and its reason in the report.
 - **Never `git add -A`** — explicitly stage by file. Runtime logs and event streams stay out.
 - **Never amend commits** — if anything goes wrong post-commit, create a new commit.
 - **Never skip Step 1 pre-flight** — a broken release worse than a delayed one.

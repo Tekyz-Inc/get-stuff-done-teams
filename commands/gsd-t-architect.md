@@ -50,7 +50,9 @@ list it as an open question, plan nothing behind it, and in Step 6 build only th
    name the gap; never proceed silently without it.
 
 **Research only if you're not confident how this class of problem is solved well, and only after
-the interview.** `/last30days <topic>` first, then web search; cite URL + date. If research
+the interview.** Official documentation first for APIs, library
+versions and pricing; `/last30days <topic>` first for how people solve it now; then web search.
+Cite URL + date. If research
 contradicts a standing rule, the rule wins — name the conflict in one line.
 
 Loop interview ↔ research until confident. **Cap: 3 rounds.** Still unsure at the cap → ask the
@@ -126,7 +128,8 @@ Print, always:
 
 Plain English up top; code identifiers stay in the file below the divider.
 
-Then: no `--build` → ask *"Build the simplest solution now?"*. With `--build` → build it: smallest
+Then: no `--build` → don't build; questions on → ask *"Build the simplest solution now?"*, questions
+off → put that question under **Left for you**. With `--build` → build it: smallest
 change that hits the crux, update affected docs and tests, run them, report.
 
 Add one `.gsd-t/progress.md` Decision Log line (if the project keeps one) recording the run and verdict.

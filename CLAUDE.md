@@ -6,10 +6,6 @@ Prime Directives, core guards, and workflow rules live in `~/.claude/CLAUDE.md`.
 
 Guardrails for Claude Code, shipped as the npm package `@tekyzinc/gsd-t`: slash commands, hook scripts, a CLI installer, and templates. Since v6 there is no execution pipeline — Claude plans, builds and tests directly; GSD-T supplies the code graph, the no-fallback guard, the architect and red-team passes, worktrees, the environments registry, demo videos and estimates.
 
-## Autonomy Level
-
-**Level 3 — Full Auto**. Only pause for blockers, destructive actions, or project completion.
-
 ## Tech Stack
 
 - **Language**: JavaScript (Node.js >= 16). Zero-dep is a guiding principle for the CLI, not a hard rule — the code graph depends on `better-sqlite3`, `tree-sitter` (+ grammars) and the SCIP indexers.
@@ -77,9 +73,9 @@ There is no `templates/prompts/` in v6. The red-team protocol lives inline in `c
 
 # Destructive Action Guard (MANDATORY)
 
-**NEVER perform destructive or structural changes without explicit user approval.** This applies at ALL autonomy levels.
+**Don't make destructive or structural changes without the user's explicit approval.** The global guard in `~/.claude/CLAUDE.md` applies; this list names the cases.
 
-Before any of these actions, STOP and ask the user:
+Before any of these actions, stop and ask the user (questions off: skip the action and put it under Left for you):
 - DROP TABLE, DROP COLUMN, DROP INDEX, TRUNCATE, DELETE without WHERE
 - Renaming or removing database tables or columns
 - Schema migrations that lose data or break existing queries

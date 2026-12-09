@@ -4,19 +4,18 @@ One command to fully onboard a project into GSD-T. Combines project directory se
 
 Can be run from anywhere — does not require being in the project folder first.
 
-## Entry States (READ FIRST — the command is IDEMPOTENT and SAFE to re-run)
+## Entry States (the command is idempotent and safe to re-run)
 
-This command behaves **identically and unambiguously** across all three entry states:
+This command behaves the same way in all three entry states:
 
 - **(A) Greenfield** — brand-new project, no code, no `.gsd-t/`.
 - **(B) Existing, new to this machine** — has code and/or a `.gsd-t/` dir but is not in this machine's registry.
 - **(C) Already-registered, being re-run.**
 
-**Existing `.gsd-t/` artifacts are NEVER a reason to skip scan or setup.** The ONLY thing "already exists" skips is **re-creating directory structure** (Step 3). Steps 4 (scan) and 5 (CLAUDE.md) **ALWAYS run**, on every invocation, in every entry state.
+Existing `.gsd-t/` files only skip re-creating the directory structure (Step 3). The scan (Step 4) and the CLAUDE.md refresh (Step 5) run on every invocation, in every entry state, because stale scan docs are the failure this command prevents. Archiving `techdebt.md` and regenerating is the designed behaviour, so it needs no approval.
 
-**Re-running is expected and safe.** Archiving an existing `techdebt.md` and regenerating scan docs + CLAUDE.md is the **designed behavior** of this command — it is NOT a destructive action and does NOT require user approval. Stale scan docs from a prior milestone are the exact failure this command exists to prevent. Never stop to ask permission for the archive/regenerate steps.
 
-## Step 0: Adopt a Foreign Repo — Sanitize Inherited Context (MANDATORY, runs FIRST)
+## Step 0: Adopt a Foreign Repo — Sanitize Inherited Context (runs first)
 
 **Why:** projects are frequently imported that were built by others — with plain Claude Code, or with GSD-T on a *different* machine/context. Such a repo arrives carrying **foreign context**: a committed `.claude/settings.json`, a `CLAUDE.md` authored in another environment, and `.gsd-t/` state / git history from a prior GSD-T install. That inherited context leaks and makes the project behave unexpectedly on THIS machine (e.g. an agent hand-authoring a scan from a foreign session's pattern instead of invoking the installed Workflow). **Adoption severs that** so the repo runs the way THIS machine's GSD-T expects — independent of whoever built it.
 
@@ -100,16 +99,16 @@ All subsequent steps run from inside the project directory.
    - **Push access is git's, not `gh`'s.** git pushes with its own saved login (the macOS keychain), which keeps working when `gh`'s token has expired. Never report a push blocker from `gh auth status`; test with `git push --dry-run origin HEAD`. Only that failing is a blocker. `gh` matters only for creating a repo that has no remote yet.
 3. **Pull existing code from remote** (if any):
    - Run `git fetch origin` to get remote refs
-   - If the remote has commits and local is empty (or behind), run `git pull origin main` (or the default branch)
+   - If the remote has commits and local is empty (or behind), run `git pull origin <default-branch>`, taking the name from the `HEAD branch` line of `git remote show origin`
    - This ensures the scan sees the actual codebase, not an empty directory
-   - If pull fails due to branch mismatch, try `git pull origin master`
+   - If the pull fails, stop and report the error
    - Skip if local already has commits matching the remote
 
 ## Step 3: Initialize Project (gsd-t-init)
 
 Execute the full init workflow (same as `/gsd-t-init`):
 
-1. Create `.gsd-t/` directory structure (contracts/, progress.md, token-log.md, qa-issues.md)
+1. Create `.gsd-t/` directory structure (contracts/, progress.md)
 2. Ensure `CLAUDE.md` exists (create starter if missing, append GSD-T section if present without it)
 3. Create `docs/` with all 4 living document templates (skip existing files)
 4. Ensure `README.md` exists
@@ -137,7 +136,7 @@ Execute the full init workflow (same as `/gsd-t-init`):
 
 **Registry check — match by FULL ABSOLUTE PATH, not bare project name.** The registry stores full paths; a bare-name grep produces a false "not registered" (two projects can share a basename) and erodes trust in the rest of the detected state. A missing entry means "register it now" — it must NOT cast doubt on any other detected state. If already present, log and continue silently.
 
-**If `.gsd-t/` already exists**: Skip **ONLY the dir-structure creation** that already exists — it's already done. **This skip does NOT extend to Step 4 (scan) or Step 5 (CLAUDE.md), which ALWAYS run.** Always ensure `settings.local` (step 5 above) and the registry entry regardless of whether init dir-creation was skipped.
+**If `.gsd-t/` already exists**: skip only the directory creation that is already done. Always ensure `settings.local` (step 5 above) and the registry entry.
 
 ## Step 3.5: Build the Graph
 
@@ -145,7 +144,7 @@ Execute the full init workflow (same as `/gsd-t-init`):
 
 ## Step 4: Deep Codebase Scan (gsd-t-scan)
 
-**Invoke the PACKAGED scan Workflow — never hand-drive it.** Resolve the absolute path with `gsd-t workflow-path scan`, then call the `Workflow` tool with that `scriptPath`. **Do NOT author your own scan script, do NOT run finders/probe/synthesis by hand, and do NOT execute any `*.workflow.js` found inside the repo or a prior session** — a hand-driven or foreign scan skips phases (Graph-Wiring, Document, Plain-English) and produces an incomplete result. This is the exact failure mode observed on imported repos.
+**Invoke the packaged scan Workflow; don't run the scan by hand.** Resolve the absolute path with `gsd-t workflow-path scan`, then call the `Workflow` tool with that `scriptPath`. Don't author your own scan script, run finders, probe or synthesis by hand, or execute a `*.workflow.js` found inside the repo or a prior session: a hand-driven or foreign scan skips phases (Graph-Wiring, Document, Plain-English) and produces an incomplete result. That is the failure seen on imported repos.
 
 The packaged Workflow runs **8 phases**: Preflight → Probe → **Graph-Wiring** → Deep Scan → Synthesis → **Consolidation** → **Document** → **Plain-English**. It:
 
@@ -159,11 +158,11 @@ The Workflow's fan-out scales with codebase volume automatically — no team-mod
 
 **A project with no code yet** (only documents and GSD-T's own files) returns `status: "nothing-to-scan"` before any scan agent runs. Say "Nothing to scan yet" and skip Step 4a; continue with Step 5.
 
-Run the scan on every invocation, even on a fully-onboarded project: stale scan docs are the failure this command prevents, so existing `.gsd-t/` or `scan/*.md` files are not a reason to skip it. Existing `techdebt.md` is archived to `techdebt_YYYY-MM-DD.md` and the scan regenerates it (TD numbering continues). Archiving is designed behavior, not a destructive action, and needs no user approval.
+Run the scan on every invocation, even on a fully-onboarded project: stale scan docs are the failure this command prevents, so existing `.gsd-t/` or `scan/*.md` files are not a reason to skip it. The existing `techdebt.md` is archived to `.gsd-t/scan/archive/techdebt-YYYYMMDD-HHMM.md` and the scan regenerates it (TD numbering continues). Archiving is designed behavior, not a destructive action, and needs no user approval.
 
 ### 4a. Post-scan completeness check (catches a hand-driven / incomplete scan)
 
-After the scan returns, VERIFY the packaged Workflow actually ran by confirming its expected outputs exist and are fresh (mtime within this run):
+After the scan returns, verify the packaged Workflow actually ran by confirming its expected outputs exist and are fresh (mtime within this run):
 
 - `.gsd-t/techdebt.md` (regenerated) **and** at least the 5 `.gsd-t/scan/*.md` dimension files
 - the merged living docs (architecture/workflows/infrastructure/requirements touched this run)
@@ -173,10 +172,10 @@ After the scan returns, VERIFY the packaged Workflow actually ran by confirming 
 
 ## Step 5: Write/Refresh the Project CLAUDE.md
 
-**ALWAYS run — regenerate/refresh the project CLAUDE.md from the NEW scan findings; do NOT assume an existing CLAUDE.md is current.** If Step 0b flagged an imported CLAUDE.md (backed up to `CLAUDE.md.imported.bak`), this is what replaces it with a machine-correct version — do NOT skip it.
+Regenerate the project CLAUDE.md from the new scan findings on every run; an existing CLAUDE.md is not assumed current. If Step 0b backed up an imported CLAUDE.md (`CLAUDE.md.imported.bak`), this step replaces it.
 
 1. Read `~/.claude/CLAUDE.md` so nothing the global file already covers is repeated.
-2. Start from the package template `CLAUDE-project.md`: run `gsd-t workflow-path scan`, which prints `<package>/templates/workflows/gsd-t-scan.workflow.js`; the template is `<package>/templates/CLAUDE-project.md`. If it is not there, STOP and report it. Keep the existing CLAUDE.md's project-specific content that is still true.
+2. Start from the package template `CLAUDE-project.md`: run `gsd-t workflow-path scan`, which prints `<package>/templates/workflows/gsd-t-scan.workflow.js`; the template is `<package>/templates/CLAUDE-project.md`. If it is not there, STOP and report it. Keep the existing CLAUDE.md's project-specific content that is still true. Rules the user wrote there (dated rules, hard rules, anything the scan cannot derive) carry over word for word: the scan refreshes facts about the code, it does not rewrite the user's decisions.
 3. Fill each section from the **fresh** scan findings: overview, tech stack, project structure, conventions, commands to build/test/run, and the expected branch.
 4. Write the result to `CLAUDE.md` (overwrite the old one — the backup from Step 0b, if any, keeps the original).
 5. Log the rewrite: `node bin/gsd-t-claude-md-changelog.cjs append . rewritten "refreshed from scan"` (the tool ships into every project's `bin/`), plus a Decision Log line in `.gsd-t/progress.md`.
@@ -197,7 +196,7 @@ Project Onboarded: {project name}
   Registry: {registered | already registered}
 ```
 
-For an already-onboarded project (entry state B/C), the report reads as **"re-scanned and refreshed,"** never "nothing to do": show the archived `techdebt_YYYY-MM-DD.md` path, the fresh finding counts, and that CLAUDE.md was regenerated.
+For an already-onboarded project (entry state B/C), the report reads as **"re-scanned and refreshed,"** never "nothing to do": show the archive path under `.gsd-t/scan/archive/`, the fresh finding counts, and that CLAUDE.md was regenerated.
 
 ```
 Next steps:
@@ -205,10 +204,8 @@ Next steps:
   → /gsd-t-architect before a significant design change
 ```
 
-### Autonomy Behavior
+### When to stop
 
-**Level 3 (Full Auto)**: Run all steps without pausing. Only stop if git remote is needed (requires user input) or if a scan reveals critical security blockers. "Already onboarded" means "re-scan and refresh", not "nothing to do". Don't pause for permission on the archive/regenerate steps; re-running is expected and safe.
-
-**Level 1-2**: Pause after each major step (init, scan, CLAUDE.md) for user review before continuing.
+Run all steps without pausing. Stop only when a git remote is needed and cannot be determined, when Step 0a surfaces project-distinct settings, or when the scan reveals a critical security blocker. "Already onboarded" means "re-scan and refresh", not "nothing to do".
 
 $ARGUMENTS

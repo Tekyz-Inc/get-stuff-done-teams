@@ -111,21 +111,7 @@ If yes, read `.gsd/` state and create equivalent `.gsd-t/` structure.
 .gsd-t/
 ├── contracts/
 │   └── .gitkeep
-├── progress.md
-├── token-log.md
-└── qa-issues.md
-```
-
-Create `token-log.md` with header row:
-```
-| Date | Command | Step | Model | Duration(s) | Notes |
-|------|---------|------|-------|-------------|-------|
-```
-
-Create `qa-issues.md` with header row:
-```
-| Date | Command | Step | Model | Duration(s) | Severity | Finding |
-|------|---------|------|-------|-------------|----------|---------|
+└── progress.md
 ```
 
 ## Step 5: Initialize Progress File
@@ -181,9 +167,6 @@ Create a starter template:
 - Workflows: docs/workflows.md
 - Infrastructure: docs/infrastructure.md
 
-## Autonomy Level
-**Level 3 — Full Auto** (only pause for blockers or completion)
-
 ## Branch Guard
 **Expected branch**: {current branch from `git branch --show-current`}
 
@@ -201,46 +184,6 @@ This project uses contract-driven development.
 
 If `CLAUDE.md` exists but doesn't reference GSD-T, append the GSD-T section.
 
-## Step 6.5: Set Quality North Star
-
-Detect the project type and offer a quality persona preset. This writes a `## Quality North Star` section to `CLAUDE.md` so subagents have a quality lens at execute time.
-
-**Skip this step if `CLAUDE.md` already contains `## Quality North Star`.**
-
-### Auto-detect project type
-
-Read `package.json` (if it exists) and apply the first matching rule:
-
-| Signal | Suggested preset |
-|--------|-----------------|
-| `"bin"` field present | `cli` |
-| `"react"`, `"next"`, or `"vue"` in `dependencies` or `devDependencies` | `web-app` |
-| `"main"` field present AND no `"scripts.dev"` field | `library` |
-| No strong signal | prompt user to choose |
-
-### Preset text
-
-| Preset ID | Text to write |
-|-----------|---------------|
-| `library` | `This is a published npm library. Every public API must be intuitive, well-documented, and backward-compatible. Type safety and zero-dependency design are non-negotiable.` |
-| `web-app` | `This is a user-facing web application. Every feature must be accessible, performant, and visually consistent. The user experience is the product.` |
-| `cli` | `This is a developer CLI tool. Every command must be fast, predictable, and produce clear output. Error messages must explain what went wrong and how to fix it.` |
-| `custom` | Ask user for a 1–3 sentence description of what "excellent" means for this project. |
-
-### Write to CLAUDE.md
-
-Append (or insert before `## GSD-T Workflow` if present):
-
-```markdown
-## Quality North Star
-
-{selected preset text or user-provided custom text}
-```
-
-If no `package.json` is found and this is a non-JS project, prompt the user to choose a preset or provide custom text.
-
-Log in `.gsd-t/progress.md` Decision Log: `- {date}: Quality North Star set — preset: {preset-id}`
-
 ## Step 7: Create docs/ if Needed
 
 If no `docs/` directory, create it with all 4 living document templates.
@@ -256,7 +199,7 @@ docs/
 
 These are the living documents that persist across milestones and keep institutional knowledge alive. The `infrastructure.md` is especially important — it captures the exact commands for provisioning cloud resources, setting up databases, managing secrets, and deploying, so this knowledge doesn't get lost between sessions.
 
-The `infrastructure.md` template ships with a marker-delimited `## Environments` table (`<!-- gsd-t-env-registry:start -->` / `:end`) — the committed, **secret-free** connection registry (M102). It is created empty by init and populated by the two triggers:
+The `infrastructure.md` template ships with a marker-delimited `## Environments` table (`<!-- gsd-t-env-registry:start -->` / `:end`) — the committed, **secret-free** connection registry. It is created empty by init and populated by the two triggers:
 - **Greenfield (record-at-create):** whenever this project later BUILDS/PROVISIONS/CONFIGURES an environment (a local test DB, a remote server, credentials, or hands the user setup instructions), record the map row in the SAME pass:
   `node bin/gsd-t-env-registry.cjs record '{"projectDir":".","scope":"local","kind":"postgres","host":"localhost","port":"5432","name":"appdb","authMethod":"password","secretVault":"local (.env)","secretEnvVarName":"DATABASE_URL","fetchCommand":"read $DATABASE_URL from .env","connectCommand":"psql \"$DATABASE_URL\""}'`
   Records only the MAP + vault pointer + env-var NAME + fetch/connect commands — **never a secret VALUE** (a literal password/token in a command is REJECTED). `scope=prod` defaults `read-only=YES`.
@@ -296,7 +239,7 @@ After initialization, verify all created documentation is consistent:
 
 ### Skip what's not affected — init creates docs, so most ripple is about consistency verification.
 
-## Step 11: Playwright Setup (MANDATORY)
+## Step 11: Playwright Setup
 
 `gsd-t init` runs this step in code. The `bin/gsd-t.js init` flow calls `installPlaywright(projectDir)` from `bin/playwright-bootstrap.cjs` automatically when `hasUI(projectDir) && !hasPlaywright(projectDir)`. See `.gsd-t/contracts/playwright-bootstrap-contract.md`.
 
@@ -306,7 +249,7 @@ The installer:
 3. Writes `playwright.config.ts` (testDir `./e2e`, chromium project) idempotently — does NOT overwrite an existing config.
 4. Creates `e2e/__placeholder.spec.ts` (empty `test.skip`) when `e2e/` is absent or empty.
 
-Fallback (when not running through `bin/gsd-t.js init`):
+When not running through `bin/gsd-t.js init`, install it by hand:
 - bun: `bun add -d @playwright/test && bunx playwright install chromium`
 - npm: `npm install -D @playwright/test && npx playwright install chromium`
 - yarn: `yarn add -D @playwright/test && yarn playwright install chromium`
@@ -314,7 +257,7 @@ Fallback (when not running through `bin/gsd-t.js init`):
 
 Operator overrides: `gsd-t setup-playwright [path]` (explicit single-project install) or `gsd-t doctor --install-playwright`.
 
-## Step 11.6: CLAUDE.md Changelog Scaffold (M110)
+## Step 11.6: CLAUDE.md Changelog Scaffold
 
 Scaffold the CLAUDE.md changelog file if it doesn't exist:
 

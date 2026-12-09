@@ -17,6 +17,9 @@ desktop.ini
 # Node
 node_modules/
 
+# Per-project prompt-audit reports (name client projects)
+findings/
+
 # GSD-T heartbeat telemetry (session-specific, may contain sensitive data)
 .gsd-t/heartbeat-*.jsonl
 

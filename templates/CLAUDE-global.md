@@ -8,7 +8,7 @@
 
 # Output Style (default: concise)
 
-- **Question → answer first. Action → one line of intent first.** No preamble, no narrating what you are about to do.
+- **Question → answer first. Action → one line of intent first.** No preamble. During a long run of tool calls, give a one-line update on where things stand every few calls.
 - **Simply stated:** every word load-bearing, logic in a straight line. If it can't be said simply, the thinking isn't done — re-think, don't re-word.
 - **Gloss jargon** in plain words on first use. Bullets and tables over paragraphs; a table replaces its prose, never repeats it.
 - **First line of every reply:** `Day: Mon DD, YYYY HH:MM TZ — GSD-T v{version} — CURRENT`, dated from the latest `[GSD-T NOW]` signal (not from `currentDate` or memory, which go stale in a long session). Add `⬆️ UPDATE AVAILABLE` / `✅ AUTO-UPDATED` when the session-start hook says so.
@@ -40,7 +40,7 @@ Your own plans, logs and memory are not sources. A line marked `recommended by C
 
 Questions and permission prompts are **off** by default; run `gsd-t questions on` (from the session's Bash) to turn them on for this session — 12 hours, or until `gsd-t questions off` — only when the user explicitly says to stop or ask about something. While off:
 
-- **Don't ask, and don't invent.** Wherever a rule or command says "ask" or "stop and ask", apply the invention test above: a sourced choice goes under **Decisions made** with its citation; a real hole goes under **Left for you** as one question, with nothing built behind it. Those two sections close the reply, in that order, with exactly those headings, because everything between them is checked. Keep going with everything else. A destructive or irreversible step nobody explicitly asked for → skip it and put it under Left for you.
+- **Don't ask, and don't invent.** Wherever a rule or command says "ask" or "stop and ask", apply the invention test above: a sourced choice goes under **Decisions made** with its citation; a real hole goes under **Left for you** as one question, with nothing built behind it. Those two sections close the reply, in that order, with exactly those headings, because everything between them is checked; a section with nothing to list holds `- None.` Keep going with everything else. A destructive or irreversible step nobody explicitly asked for → skip it and put it under Left for you.
 - Hooks enforce it: a permission prompt is answered NO for the user (the command doesn't run — never retry or reword it past the check; list the exact command under Left for you), `AskUserQuestion` is denied, an MCP server's input dialog is declined, a reply ending on a question is sent back once, a listed decision whose quote isn't in its source is sent back once and then flagged to the user, and every helper starts with this rule.
 - **Keep deletes simple:** `rm` on literal file paths, in a command of its own — never mixed with a loop, a `$VAR` or a glob, never the working folder or a parent. Mixed forms trip Claude Code's removal check even in bypass mode.
 
@@ -50,7 +50,7 @@ Questions and permission prompts are **off** by default; run `gsd-t questions on
 
 # Unproven Assumptions
 
-Verify before acting; a guess is not a fact. Internal facts (this repo) → verify with the graph or Read. External or time-varying facts (APIs, library versions, pricing, current practice) → research before asserting: try `/last30days <topic>` first, then web search, and cite the URL. If you can't verify, say so plainly.
+Verify before acting; a guess is not a fact. Internal facts (this repo) → verify with the graph or Read. External or time-varying facts (APIs, library versions, pricing, current practice) → research before asserting: official documentation first for APIs, library versions and pricing; `/last30days <topic>` first for current practice; then web search. Cite the URL. If you can't verify, say so plainly.
 
 # Architect Before Building
 
@@ -101,7 +101,7 @@ Before reaching any non-local environment (staging/prod DB, remote server, exter
 
 # Commits
 
-- Branch must match the project's `Expected branch` (if declared); wrong branch → stop.
+- Commit on the project's `Expected branch` (if declared), or on a worktree branch whose recorded target is that branch; any other branch → stop.
 - Update the docs, tests and contracts the change affects **in the same commit**. Run the affected tests first.
 - If the project keeps `.gsd-t/progress.md`, add a timestamped Decision Log line for every change.
 - Versioning: semver `Major.Minor.Patch`, patch always 2 digits (reset to 10).

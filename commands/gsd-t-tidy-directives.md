@@ -32,13 +32,15 @@ Read `~/.claude/CLAUDE.md` first: it is what v6 is. Then, per file:
 | version-update | `/gsd-t-version-update-all` |
 | status, help, log, metrics, health, visualize, prompt, reflect, audit, optimization-*, unattended*, backlog-*, design-*, prd, stories, triage-and-merge, migrate-logging, promote-debt | remove the reference (rewrite the sentence so it still reads cleanly) |
 | `.gsd-t/domains/` pointers | remove the line |
+| pointers to a global section `~/.claude/CLAUDE.md` no longer has (`Overrides global: …`, "Prime Rule", "Model Assignments", "the Swagger/OpenAPI guard") — check each name against the file | remove the line; keep any project fact it carried |
 
 Also remove rules that contradict the v6 global rules: mandatory phase sequences, "every phase
 ends with the QA/Red Team triad", GSD-T-native effort units, mandatory trace/audit logging
-scaffolds, model tiers/profiles, competition mode, auto-`/clear` between phases.
+scaffolds, model tiers/profiles, competition mode, auto-`/clear` between phases, autonomy levels ("Level 3 — Full
+Auto" and the like — the global Never Wait rule replaced them).
 
 **Keep everything project-specific**: tech stack, run/test/deploy commands, environments,
-domain rules, Expected branch, autonomy level, the Destructive Action Guard, real logging code
+domain rules, Expected branch, the Destructive Action Guard, real logging code
 the project built. Change the fewest words that make the file correct; keep the author's voice.
 
 For `.claude/settings*.json`: remove only hook entries whose GSD-T script no longer exists.
