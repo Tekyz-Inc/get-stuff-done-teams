@@ -522,7 +522,7 @@ test("T7-dispatch: gsd-t graph metrics (doGraph dispatch) works and returns a ro
   );
 });
 
-test("M112: every wiring mode the scan emits is one the rollup counts, whatever its casing", () => {
+test("M112: the rollup counts every wiring mode, whatever its casing", () => {
   // SUPERSEDES the M99 casing guard, which required the rollup to compare with
   // `=== "WIRED"` exactly. That requirement is what caused the outage it was
   // written to prevent: the producer was uppercased to satisfy it, and the
@@ -532,8 +532,11 @@ test("M112: every wiring mode the scan emits is one the rollup counts, whatever 
   // The property worth guarding was never "the casings match". It is "a mode the
   // scan emits is a mode every reader recognises", and the durable way to have
   // that is to compare without case at both ends.
-  const scanSrc = fs.readFileSync(
-    path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js"), "utf8");
+  //
+  // 2026-12-09: the scan no longer emits a wiring line at all (it has no wiring mode;
+  // an unusable graph stops `gsd-t scan-plan`). The rollup still counts the three modes
+  // for `gsd-t graph wiring-log` lines and for ledgers written before the change, so
+  // the reader half of this test stays.
   const rollupSrc = fs.readFileSync(ROLLUP_PATH, "utf8");
 
   const COUNTED = ["wired", "fallback-announced", "disabled"];
@@ -545,25 +548,4 @@ test("M112: every wiring mode the scan emits is one the rollup counts, whatever 
       `rollup must recognise "${m}" case-insensitively — an exact match is what broke this twice`
     );
   }
-
-  // Every mode the scan emits must be one of those, compared the same way.
-  const emitted = [...scanSrc.matchAll(/persistWiringMode\(\s*"([^"]+)"/g)].map((mm) => mm[1]);
-  // The scan emits two: "disabled" and "WIRED". It stopped emitting "fallback-announced" on
-  // 2026-12-08 — an unavailable graph now halts the scan. The rollup still counts that mode
-  // for a `gsd-t graph wiring-log --auto` line and for ledgers written before the change.
-  assert.ok(emitted.length >= 2, `expected scan to emit >=2 wiring modes, found ${emitted.length}`);
-  for (const e of emitted) {
-    assert.ok(
-      COUNTED.includes(String(e).toLowerCase()),
-      `scan emits persistWiringMode("${e}") but no reader counts it. Counted: ${COUNTED.join(", ")}`
-    );
-  }
-
-  // The casing of the emitted value is now deliberately UNCONSTRAINED. Pinning
-  // it is what moved the bug from the rollup to the finder; if a test pins it
-  // again, the next person will "fix" a reader by matching it and break another.
-  assert.ok(
-    emitted.some((e) => String(e).toLowerCase() === "wired"),
-    `scan must emit a wired mode in some casing — found: ${emitted.join(", ")}`
-  );
 });

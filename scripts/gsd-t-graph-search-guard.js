@@ -145,9 +145,30 @@ function tokenize(command) {
     }
     if (ch === '"' || ch === "'") { quote = ch; started = true; continue; }
     if (ch === "\\" && i + 1 < command.length) { cur += command[i + 1]; started = true; i++; continue; }
+    // A newline ends a command just as `;` does. Before 2026-12-09 only a separator standing
+    // alone as a token was seen, so `cd src; grep …`, a second line, and `cat a.js|grep …` all
+    // hid the search behind the first word of the stage.
+    if (ch === "\n") {
+      if (started) { tokens.push(cur); cur = ""; started = false; }
+      tokens.push(";");
+      continue;
+    }
     if (/\s/.test(ch)) {
       if (started) { tokens.push(cur); cur = ""; started = false; }
       continue;
+    }
+    if (ch === ";" || ch === "|" || ch === "&") {
+      const prev = i > 0 ? command[i - 1] : "";
+      const next = i + 1 < command.length ? command[i + 1] : "";
+      // `2>&1`, `>&2` and `&>file` are redirections, not separators.
+      const redirection = ch === "&" && (prev === ">" || next === ">");
+      if (!redirection) {
+        if (started) { tokens.push(cur); cur = ""; started = false; }
+        if ((ch === "|" || ch === "&") && next === ch) { tokens.push(ch + ch); i++; }
+        else if (ch === "|" && next === "&") { tokens.push("|"); i++; }
+        else tokens.push(ch);
+        continue;
+      }
     }
     cur += ch;
     started = true;
@@ -219,15 +240,25 @@ function readSearchStage(stage) {
   while (idx < stage.length) {
     const t = stage[idx];
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) { idx++; continue; }
-    if (t === "sudo" || t === "command" || t === "time" || t === "xargs") { idx++; continue; }
+    if (t === "sudo" || t === "command" || t === "time" || t === "xargs" || t === "env" || t === "nohup" || t === "nice") { idx++; continue; }
+    if (t === "timeout") { idx += 2; continue; } // timeout <duration> <command>
     break;
   }
   if (idx >= stage.length) return null;
 
-  const program = path.basename(stage[idx]);
+  let program = path.basename(stage[idx]);
+  let argStart = idx + 1;
+  // `git grep` is a grep. Step over git's own options (`-C <dir>`, `-c <k=v>`) to find the subcommand.
+  if (program === "git") {
+    let j = idx + 1;
+    while (j < stage.length && stage[j].startsWith("-")) j += (stage[j] === "-C" || stage[j] === "-c") ? 2 : 1;
+    if (j >= stage.length || stage[j] !== "grep") return null;
+    program = "grep";
+    argStart = j + 1;
+  }
   if (!SEARCH_PROGRAMS.has(program)) return null;
 
-  const argv = stage.slice(idx + 1);
+  const argv = stage.slice(argStart);
 
   // Where the pattern sits depends only on how the command was spelled. These
   // are three SPELLINGS of the same argument, not three attempts with earlier
@@ -272,9 +303,11 @@ function buildNoGraphReason(found, cls) {
     "  searching for: " + found.pattern,
     "  which is:      " + cls.reason,
     "",
-    "Build the graph, then ask it:",
+    "Ask the graph. A graph command builds the missing index by itself, once, and then answers:",
     "",
-    "  gsd-t graph index",
+    "  gsd-t graph who-calls <symbol>     (also: who-imports, blast-radius, body, who-uses, table)",
+    "",
+    "To build it without asking a question:  gsd-t graph index",
     "",
     "Grepping instead would answer a question about relationships by matching text,",
     "which is a different and wrong answer. A missing graph is a repairable condition,",

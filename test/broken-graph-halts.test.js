@@ -9,6 +9,10 @@
  * continue. The two collapse today into `graph-unavailable` + silent grep-fallback —
  * banned. These tests pin the split at each seam + the shared classifier + the
  * consumer routing.
+ *
+ * 2026-12-09: the scan's graph check moved out of its workflow into the planner
+ * (bin/gsd-t-scan-plan.cjs), which rebuilds a missing OR broken index once and halts
+ * if the graph is still unusable. The scan assertions below read the planner.
  */
 
 const { test } = require("node:test");
@@ -120,12 +124,14 @@ test("_graphQueryCli: non-JSON stdout → graph-broken (never fabricated unavail
 // ─── [RULE] presence lint: no consumer greps on a graph-broken reason ───────
 
 test("[RULE] no consumer takes a grep branch on a graph-broken reason", () => {
-  // Assert the scan workflow contains no `graph-broken → grep` fallback. We
+  // Assert the scan (its planner, which owns the graph check since 2026-12-09, and
+  // its workflow) contains no `graph-broken → grep` fallback. We
   // approximate "grep branch" by requiring that any file mentioning graph-broken
   // also HALTS (blocked-needs-human / HALT) — never silently continues to grep for
   // the structural answer. The delegation/producer edges emit graph-broken; the
   // consumers must classify + HALT, never re-implement a grep fallback on it.
   const consumers = [
+    "bin/gsd-t-scan-plan.cjs",
     "templates/workflows/gsd-t-scan.workflow.js",
   ];
   for (const rel of consumers) {
@@ -146,10 +152,11 @@ test("[RULE] no consumer takes a grep branch on a graph-broken reason", () => {
 });
 
 test("consumers that classify a graph failure route it through the ONE shared classifier", () => {
-  // [RULE] one-availability-classifier — every sandboxed consumer invokes the classifier
-  // (via its CLI arm) rather than re-implementing an absent-vs-broken string check.
+  // [RULE] one-availability-classifier — a consumer that names the graph's state uses the
+  // shared classifier rather than re-implementing an absent-vs-broken string check. For the
+  // scan that consumer is the planner (2026-12-09): the workflow no longer checks the graph.
   const routed = [
-    "templates/workflows/gsd-t-scan.workflow.js",
+    "bin/gsd-t-scan-plan.cjs",
   ];
   for (const rel of routed) {
     const src = fs.readFileSync(path.join(REPO, rel), "utf8");

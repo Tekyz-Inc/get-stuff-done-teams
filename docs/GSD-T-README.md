@@ -14,7 +14,7 @@ In a project, inside Claude Code:
 /gsd-t-init-scan-setup
 ```
 
-That runs git setup, `gsd-t init` (creates `CLAUDE.md`, `docs/`, `.gsd-t/`, copies tools into `bin/`, registers the project), a deep scan, and writes the project `CLAUDE.md` from what the scan found. Use `/gsd-t-init` alone for a bare scaffold.
+That runs git setup, `gsd-t init` (creates `CLAUDE.md`, `docs/`, `.gsd-t/`, copies tools into `bin/`, registers the project), a deep scan, and writes the project `CLAUDE.md` from the repo as it is now. Use `/gsd-t-init` alone for a bare scaffold.
 
 Keep everything current with `/gsd-t-version-update-all` (or `npx @tekyzinc/gsd-t update`).
 
@@ -55,7 +55,7 @@ Reach for a command when the work calls for it:
 
 ## 6. Scanning
 
-`/gsd-t-scan` runs a workflow that sizes the codebase, splits it into line-budgeted slices, runs a deep finder per slice with graph context, and writes a prioritized tech-debt register plus dimension files to `.gsd-t/scan/`, refreshes the living docs, and writes a plain-English companion. A prior register is archived, never overwritten.
+`/gsd-t-scan` reviews every code file for defects. A program (`gsd-t scan-plan`) checks there is code, checks the graph (a missing or broken index is rebuilt once; still unusable stops the scan, with no grep fallback) and cuts the code into line-budgeted slices by folder. A workflow then runs one reviewer per slice with the graph, one more that checks the documents against the code, and a merge that writes the tech-debt register, worst first, to `.gsd-t/techdebt.md`. It writes no other documents: a document that disagrees with the code is a finding. A prior register is archived, never overwritten.
 
 ## 7. The code graph
 

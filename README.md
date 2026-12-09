@@ -48,9 +48,9 @@ npx @tekyzinc/gsd-t update       # latest release from npm, then global commands
 | `/gsd-t-tidy-directives` | Cleans a project's directive files (CLAUDE.md, AGENTS.md, `.claude/` commands/skills/rules/settings) that still name retired GSD-T commands. `gsd-t update` flags the project; the next session there runs it automatically, backs up each file first, and leaves the edits uncommitted |
 | `/gsd-t-red-team` | Opt-in adversarial review of a change — a fresh-context agent tries to break it. For complex or security / money / permissions / data-integrity work |
 | `/gsd-t-debug` | Graph-localized debug loop: two fix cycles, then HALT and hand back to you |
-| `/gsd-t-scan` | Deep codebase analysis and tech-debt register, sliced by volume and built on the graph; stops at once when the project has no code yet |
+| `/gsd-t-scan` | Reviews every code file for defects and writes the tech-debt register, worst first: a program cuts the code into slices, one reviewer per slice reads it with the graph (on this session's model, or a cheaper one you allow for test-only slices), and a document that disagrees with the code is reported as a finding; stops at once when the project has no code yet, or when the graph cannot be made usable |
 | `/gsd-t-init` | Scaffold `.gsd-t/`, `docs/`, project `CLAUDE.md`; register the project |
-| `/gsd-t-init-scan-setup` | Full onboarding: git, init, scan, and a project CLAUDE.md written from the scan |
+| `/gsd-t-init-scan-setup` | Full onboarding: git, init, scan, and a project CLAUDE.md written from the repo |
 | `/gsd-t-demo-videos` | Narrated walkthrough videos of a running app (Playwright + Cloud TTS) |
 | `/gsd-t-pause` | Save exact position to a continue-here file |
 | `/gsd-t-resume` | Restore from `progress.md` + the newest continue-here file |
@@ -185,6 +185,7 @@ gsd-t questions          on | off | status — let Claude ask and show prompts i
 gsd-t link-config-dir    Share this setup with another Claude config dir (second account)
 gsd-t directives-scan    List directive files that still name retired GSD-T commands
 gsd-t setup-playwright   Install Playwright into a project
+gsd-t scan-plan          Plan a scan: has-code check, graph check, cut the code into slices
 gsd-t workflow-path      Print the absolute path of a workflow (scan)
 gsd-t talk               Spoken conversations with your sessions (status, stop)
 gsd-t help               Show this help

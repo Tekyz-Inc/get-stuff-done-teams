@@ -2217,8 +2217,15 @@ if (require.main === module) {
     } catch { /* fail-open: telemetry never blocks a query */ }
   }
 
+  // The CLI exits right after it writes. A pipe takes 64 KB at once on macOS and the rest
+  // asynchronously, so an exit dropped everything past 64 KB: `dangling` on this repo is
+  // 1 MB to a file and was exactly 65,536 bytes through a pipe — unparseable, and reported
+  // upstream as a broken graph. A blocking stdout writes the whole answer before returning.
   function emit(envelope) {
     _logGraphEvent(envelope);
+    if (process.stdout._handle && typeof process.stdout._handle.setBlocking === "function") {
+      process.stdout._handle.setBlocking(true);
+    }
     process.stdout.write(JSON.stringify(envelope) + "\n");
   }
 

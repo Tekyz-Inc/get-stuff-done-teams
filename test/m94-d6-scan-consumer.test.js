@@ -8,7 +8,7 @@
  *        [RULE] no-graph-baseline-proven-graph-free (disabled path fires zero graph queries)
  *        [RULE] scan-finding-identity-canonical (canonicalization identity key)
  *        [Finding B] slice CONSUMED (byte-traceable finding in output)
- *        [Finding C] fault-injection: graph-unavailable → fallback announced, scan completes
+ *        [Finding C] graph-unavailable → the planner halts the scan (no grep fallback)
  *   T3 — [RULE] scan-insight-gate (graph-wired ⊇ no-graph + ≥1 missed/wrong)
  *        [RULE] scan-insight-delta-graph-attributed (delta traceable to graph query)
  *        [RULE] ac4-atos-sha-pinned (SHA equality + repo-not-found fail-loud)
@@ -327,18 +327,28 @@ test("M94-D6-T2: [Finding B] graph-wired finding traceable to injected D5 query 
     "so the AC-4 delta is falsifiable (not mere LLM run-to-run variance).");
 });
 
-// [Finding C] — fault-injection: graph-unavailable → the scan HALTS (no grep fallback, 2026-12-08)
-test("M94-D6-T2: [Finding C] graph-unavailable halts the scan before any finder runs", () => {
-  const src = fs.readFileSync(path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js"), "utf8");
-  const wiring = src.indexOf('phase("Graph-Wiring")');
-  const deepScan = src.indexOf('const deep = budget');
-  assert.ok(wiring !== -1 && deepScan > wiring, "Graph-Wiring phase precedes the deep scan");
-  const block = src.slice(wiring, deepScan);
-  const halts = block.split('return { status: "failed", reason: "graph-unavailable"').length - 1;
-  assert.strictEqual(halts, 2,
-    "[Finding C] both unavailable-graph branches return failed inside Graph-Wiring, before any finder. [RULE] broken-graph-halts-never-greps");
-  assert.ok(!block.includes("grep-mode"),
-    "[Finding C] Graph-Wiring has no grep-mode continuation.");
+// [Finding C] — graph-unavailable → the scan HALTS (no grep fallback, 2026-12-08).
+// 2026-12-09: the check moved out of the workflow into the planner program,
+// bin/gsd-t-scan-plan.cjs, which runs before any reviewer exists.
+test("M94-D6-T2: [Finding C] graph-unavailable halts the scan in the planner, before any reviewer runs", () => {
+  const plan = fs.readFileSync(path.join(ROOT, "bin", "gsd-t-scan-plan.cjs"), "utf8");
+  const wf = fs.readFileSync(path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js"), "utf8");
+  const cmd = fs.readFileSync(path.join(ROOT, "commands", "gsd-t-scan.md"), "utf8");
+
+  const halt = plan.slice(plan.indexOf("if (!graph.ok)"), plan.indexOf("graphBuilt = graph.built"));
+  assert.ok(halt.length > 0, "the planner has a branch for an unusable graph");
+  assert.match(halt, /status: 'graph-unavailable'/, "it reports graph-unavailable");
+  assert.match(halt, /remedy:/, "with a remedy");
+  assert.match(halt, /EXIT_GRAPH\)/, "and exits with the graph exit code");
+  assert.match(plan, /const EXIT_GRAPH = 3;/, "which is 3");
+  assert.ok(plan.indexOf("if (!graph.ok)") < plan.indexOf("const p = plan(projectDir"),
+    "[Finding C] the halt comes before the code is cut into slices");
+
+  // Nothing downstream offers a way round it. [RULE] graph-failure-halts-never-greps
+  assert.ok(!/grep-mode|GRAPH-FALLBACK|fallback-announced/.test(plan + wf),
+    "[Finding C] neither the planner nor the workflow has a grep continuation");
+  assert.match(cmd, /`graph-unavailable` \(exit 3\)[^\n]*stop\./, "the command stops on graph-unavailable");
+  assert.match(cmd, /nothing here falls back to grep/, "and says there is no grep fallback");
 });
 
 // ─── T3: AC-4 INSIGHT-delta measurement tests ────────────────────────────────
@@ -694,102 +704,58 @@ test("M94-D6: contract file exists and is STABLE", () => {
   }
 });
 
-// ─── v4.13.12: graph probe must be SCHEMA-validated, never fence-parsed ──────
+// ─── v4.13.12: the graph check must never ride on an agent's free-text reply ──
 // Regression guard for the NiceNote 2026-06-29 silent grep-fallback: the scan's
 // runCli told a haiku agent to "return ONLY the raw JSON line" and then
 // JSON.parse()'d the free-text reply. Haiku wrapped it in a ```json fence →
 // JSON.parse threw → graph-unavailable → grep-mode, while the graph was LIVE.
-// The fix routes the probe through a schema (StructuredOutput), which the model
-// satisfies via the tool layer (never fenced prose). These source-structural
-// assertions fail if the brittle pattern is reintroduced.
-test("v4.13.12: scan runCli is schema-validated and does NOT JSON.parse a free-text agent reply", () => {
-  const wfPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
-  const src = fs.readFileSync(wfPath, "utf8");
+// 2026-12-09: no agent relays the check any more — the planner program runs the
+// graph CLI itself and reads its envelope. These source-structural assertions fail
+// if the check moves back behind an agent.
+test("v4.13.12: the scan's graph check is run by the planner program, not relayed through an agent", () => {
+  const plan = fs.readFileSync(path.join(ROOT, "bin", "gsd-t-scan-plan.cjs"), "utf8");
+  const wf = fs.readFileSync(path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js"), "utf8");
 
-  // Isolate the runCli helper body.
-  const start = src.indexOf("async function runCli(");
-  assert.ok(start !== -1, "scan workflow must define async function runCli(...)");
-  // Body runs until the next top-level function/const at column 0 after it.
-  const after = src.slice(start);
-  const end = after.search(/\n(async function |function |const [A-Za-z_])/);
-  const body = end === -1 ? after : after.slice(0, end);
-
-  // 1. The probe MUST pass a schema (this is what makes it fence-proof).
-  assert.ok(/schema\s*:/.test(body),
-    "scan runCli MUST pass a `schema:` to agent() so the probe returns StructuredOutput, " +
-    "not fence-vulnerable free text. (NiceNote 2026-06-29 root cause.) " +
-    "[RULE] graph-probe-schema-validated-never-fence-parsed");
-
-  // 2. The probe MUST NOT JSON.parse the agent's text reply (the brittle pattern).
-  assert.ok(!/JSON\.parse\s*\(\s*result/.test(body),
-    "scan runCli MUST NOT JSON.parse(result...) — a fenced ```json reply throws there and " +
-    "silently demotes a LIVE graph to grep-mode. Use a schema instead.");
-
-  // 3. The probe MUST resolve project-local bin OR fall back to the global `gsd-t` binary
-  //    (a project without a local bin copy must still probe successfully).
-  assert.ok(/gsd-t graph/.test(body),
-    "scan runCli MUST fall back to the global `gsd-t graph` binary when the project-local " +
-    "bin/gsd-t-graph-query-cli.cjs is absent (was hardcoded to `node bin/...cjs`).");
+  assert.match(plan, /spawnSync\(process\.execPath, \[cli, 'status'\]/,
+    "the planner runs the graph CLI's status itself");
+  assert.ok(!/\bagent\s*\(/.test(plan), "the planner calls no agent");
+  assert.ok(!/async function runCli\b|runCliBuild|GRAPH_BUILD_SCHEMA/.test(wf),
+    "the workflow has no CLI relay helper");
+  assert.ok(!/graph (query )?status|graph index/.test(wf),
+    "the workflow asks no agent to check or build the graph");
+  // An unreadable reply is a halt reason, never a reason to carry on without the graph.
+  assert.match(plan, /reason: 'non-json-output'/, "output that is not the JSON envelope is named as such");
 });
 
 // ─── v4.14.11: scan must BUILD the index when absent, not silently grep-fall-back ──
 // hilo-figma-atos 2026-06-30: a 30M-token scan grep-fell-back because the graph
-// index was never built. The wired path was documented "build index if absent, then
-// query" but the BUILD step was never wired — GRAPH_BUILD_SCHEMA was defined and
-// unused. On any project without a pre-built index (the common case) scan never
-// used the graph at all. These source-structural assertions fail if the build step
-// is dropped again.
-test("v4.14.11: scan wired-path BUILDS the index when absent (no silent grep-fallback)", () => {
-  const wfPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
-  const src = fs.readFileSync(wfPath, "utf8");
+// index was never built. 2026-12-09: the build lives in the planner's ensureGraph —
+// status, one `graph index`, status again — for a missing or a broken index alike.
+test("v4.14.11: the planner BUILDS the index once when the graph is unusable, then asks again", () => {
+  const plan = fs.readFileSync(path.join(ROOT, "bin", "gsd-t-scan-plan.cjs"), "utf8");
+  const fn = plan.slice(plan.indexOf("function ensureGraph("), plan.indexOf("function parseArgs("));
+  assert.ok(fn.length > 0, "the planner defines ensureGraph()");
 
-  // 1. A build helper must exist and run `gsd-t graph index` (the build verb).
-  assert.ok(/async function runCliBuild\s*\(/.test(src),
-    "scan workflow MUST define runCliBuild() — the index-build step the wired path needs.");
-  assert.ok(/graph index/.test(src),
-    "runCliBuild MUST invoke `gsd-t graph index` (or `node bin/gsd-t.js graph index`).");
-
-  // 2. The previously-orphaned GRAPH_BUILD_SCHEMA must now be USED (not dead).
-  assert.ok(/schema:\s*GRAPH_BUILD_SCHEMA/.test(src),
-    "GRAPH_BUILD_SCHEMA must be passed to the build agent — it was defined but never used.");
-
-  // 3. The wired branch must CALL runCliBuild before falling back (build-then-reprobe).
-  //    Anchor on the status-probe that opens the wired branch's body (the first
-  //    `let statusResult = await runCli("status"`), through the fallback announce.
-  const wiredStart = src.indexOf('let statusResult = await runCli("status"');
-  assert.ok(wiredStart !== -1, "scan wired branch must open with `let statusResult = await runCli(\"status\"...)`");
-  const wiredRegion = src.slice(wiredStart, wiredStart + 2500);
-  assert.ok(/runCliBuild\s*\(/.test(wiredRegion),
-    "the wired branch MUST call runCliBuild() when status is not-ok, BEFORE announcing grep-fallback. " +
-    "[RULE] scan-builds-index-when-absent");
-  // 4. After a build it must RE-PROBE status (so a successful build actually wires the graph).
-  assert.ok(/runCliBuild[\s\S]{0,500}runCli\("status"/.test(wiredRegion),
-    "after runCliBuild succeeds, the wired branch MUST re-probe `runCli(\"status\")` so the built graph is used.");
+  const first = fn.indexOf("graphStatus(projectDir)");
+  const build = fn.indexOf("'graph', 'index'");
+  const second = fn.indexOf("graphStatus(projectDir)", first + 1);
+  assert.ok(first !== -1 && build !== -1 && second !== -1, "status, build and a second status are all present");
+  assert.ok(first < build && build < second,
+    "the build comes after the first status and before the re-check. [RULE] scan-builds-index-when-absent");
+  assert.equal(fn.split("'graph', 'index'").length - 1, 1, "the index is built once, not in a loop");
+  assert.match(fn, /if \(b\.status !== 0\) return \{ ok: false/, "a failed build stops the plan");
 });
 
-// ─── #47: scan exports a repo-labeled share/ set + archives prior docs by datetime ──
-test("#47: scan exports living docs + reports to share/<doc>-<repo>.md (originals untouched)", () => {
-  const wfPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
-  const src = fs.readFileSync(wfPath, "utf8");
+// ─── #47: the register keeps its fixed name; the previous one is archived by datetime ──
+// 2026-12-09: the scan writes no living docs and no share/ copies any more. What is
+// left of #47 is the register's fixed path and the dated archive of the one it replaces.
+test("#47: the register stays at .gsd-t/techdebt.md and the previous one is archived with a datetime stamp", () => {
+  const src = fs.readFileSync(path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js"), "utf8");
+  const merge = src.slice(src.indexOf('phase("Merge")'));
 
-  // A repoName is derived (from preflight) and validated.
-  assert.ok(/const repoName\s*=/.test(src), "scan must derive a repoName for the share/ suffix");
-
-  // A share-export step exists, COPIES (not moves) into share/ with the -${repoName} suffix.
-  assert.ok(/label:\s*"share-export"/.test(src), "scan must have a share-export step");
-  assert.ok(/mkdir -p \$\{projectDir\}\/share/.test(src), "share-export must create the share/ dir");
-  assert.ok(/share\/architecture-\$\{repoName\}\.md/.test(src),
-    "share-export must write share/architecture-<repo>.md (repo-labeled living-doc copy)");
-  assert.ok(/share\/techdebt-\$\{repoName\}\.md/.test(src),
-    "share-export must write share/techdebt-<repo>.md (repo-labeled register copy)");
-  assert.ok(/COPY \(do NOT move/.test(src),
-    "share-export must COPY — originals stay at fixed names (internal tooling reads them by hardcoded path)");
-
-  // INTERNAL files keep fixed names (zero blast radius — the chosen design).
-  assert.ok(/const regPath = `\$\{projectDir\}\/\.gsd-t\/techdebt\.md`/.test(src),
-    "internal register MUST stay .gsd-t/techdebt.md (NOT suffixed) so promote-debt/gap-analysis/etc. still find it");
-
-  // Prior docs are archived to scan/archive/ with a DATETIME stamp (for diffing).
-  assert.ok(/\.gsd-t\/scan\/archive/.test(src) && /date \+%Y%m%d-%H%M/.test(src),
-    "scan must archive prior outputs to .gsd-t/scan/archive/ with a YYYYMMDD-HHMM datetime stamp (#47 diff history)");
+  assert.match(merge, /Write \\`\.gsd-t\/techdebt\.md\\`/,
+    "internal register MUST stay .gsd-t/techdebt.md (NOT suffixed) so other tooling still finds it");
+  assert.ok(/\.gsd-t\/scan\/archive\/techdebt-<stamp>\.md/.test(merge) && /date \+%Y%m%d-%H%M/.test(merge),
+    "the previous register is moved to .gsd-t/scan/archive/ with a YYYYMMDD-HHMM stamp (#47 diff history)");
+  assert.ok(!/share\//.test(src), "the scan no longer copies anything into share/");
 });

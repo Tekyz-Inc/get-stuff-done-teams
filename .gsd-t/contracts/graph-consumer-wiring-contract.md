@@ -80,6 +80,8 @@ This is the M20–M21 lesson encoded as a hard invariant: the prior graph system
 
 `/scan` used to continue in announced grep-mode when the graph was unavailable (`[RULE] scan-announced-fallback-not-structural-grep`). That carve-out is withdrawn: a missing index is built once, and a graph that is still unavailable halts the scan with `status: "failed"`, `reason: "graph-unavailable"` before any finder runs (`[RULE] broken-graph-halts-never-greps`). `graphMode: "disabled"` (the no-graph baseline, chosen explicitly) is unchanged.
 
+**2026-12-09 — the two sentences above are withdrawn in part.** The scan was rebuilt: the graph check runs in the planner program `gsd-t scan-plan` (`bin/gsd-t-scan-plan.cjs`) before the Workflow starts. A missing OR broken index is rebuilt once; a graph that is still unusable stops the plan with exit 3, `status: "graph-unavailable"` and a `remedy`, before any reviewer runs (`[RULE] graph-failure-halts-never-greps`). `graphMode` no longer exists, so there is no "disabled" baseline, and the scan writes no wiring line.
+
 ### Exception 2 — `/verify` and `/integrate` announced-degradation (`[RULE] verify-integrate-graph-additive-announced-not-hard-fail`)
 
 `/verify` and `/integrate` are exempt from the reader hard-stop rule.
@@ -186,7 +188,7 @@ The lint skips rows where `command-file` contains `_(` (placeholder rows) or is 
 
 | Exemption | Files | Reason |
 |---|---|---|
-| `/scan` announced-fallback | `commands/gsd-t-scan.md`, `templates/workflows/gsd-t-scan.workflow.js` | §`/scan` carve-out — announced, non-silent, logic-read continuation on graph-unavailable |
+| `/scan` announced-fallback — WITHDRAWN (carve-out 2026-12-08; scan rebuilt 2026-12-09) | `commands/gsd-t-scan.md`, `templates/workflows/gsd-t-scan.workflow.js` | No longer an exemption: the scan has no continuation on graph-unavailable. Row kept as history |
 | `/verify` + `/integrate` degradation | `commands/gsd-t-verify.md`, `templates/workflows/gsd-t-verify.workflow.js`, `commands/gsd-t-integrate.md`, `templates/workflows/gsd-t-integrate.workflow.js` | §`/verify` + `/integrate` carve-out — announced WARNING, non-blocking degradation on graph-unavailable |
 
 ## §Broken-vs-Absent Split — `graph-absent` HALTS nothing, `graph-broken` HALTS everything
@@ -218,7 +220,8 @@ reason codes, classified at ONE producer seam + ONE delegation seam, routed thro
 3. **Shared classifier** — `bin/gsd-t-graph-availability.cjs` exports `classifyGraphFailure(reason)`
    → `{state:"ABSENT"|"BROKEN", action}` and `isTransient(detail)`. It is the ONE place the absent-vs-broken
    decision lives; every consumer routes `envelope.reason` through it (the sandboxed workflows via its
-   `classify` CLI arm over Bash, the non-sandboxed `gsd-t-file-disjointness.cjs` via `require`). Added to
+   `classify` CLI arm over Bash, the non-sandboxed `gsd-t-file-disjointness.cjs` via `require`; since
+   2026-12-09 the scan planner `bin/gsd-t-scan-plan.cjs` via `require` — the scan workflow no longer classifies). Added to
    `PROJECT_BIN_TOOLS` so it ships to every project.
 
 ### Consumer routing
@@ -233,13 +236,19 @@ reason codes, classified at ONE producer seam + ONE delegation seam, routed thro
 - **EXEMPT carve-out consumers** (`scan`, `verify`, `integrate`): keep their ANNOUNCED grep/skip continuation on
   ABSENT, but on BROKEN emit a LOUD warning that NAMES it BROKEN ("not merely un-indexed — fix it"), never silently
   continuing as if it were absent.
+  **`scan` is withdrawn from this list (2026-12-08; rebuilt 2026-12-09):** it has no continuation. Its planner
+  rebuilds a missing or broken index once and halts with exit 3 `graph-unavailable` if the graph is still unusable.
+- **Any `gsd-t graph <verb>` call** (2026-12-09): the CLI itself rebuilds a missing or broken index once and asks
+  again; still unavailable → the envelope carries a `remedy` and the exit code is 1. No caller greps in its place.
 
 ### [RULE] guard map (feeds the deterministic verify gate)
 
 - `[RULE] broken-graph-halts-never-greps` — a `graph-broken` reason NEVER takes a grep-fallback branch in any of
-  the 9 consumers (except the announced verify/integrate/scan carve-out, which must NAME it BROKEN loudly).
+  the 9 consumers (except the announced verify/integrate carve-out, which must NAME it BROKEN loudly; the scan
+  carve-out is withdrawn — 2026-12-08, rebuilt 2026-12-09).
 - `[RULE] absent-graph-auto-builds-once` — a `graph-absent` reason triggers exactly one `gsd-t graph index` then
-  re-query; a second consecutive absent = BROKEN.
+  re-query; a second consecutive absent = BROKEN. Since 2026-12-09 `gsd-t graph <verb>` and `gsd-t scan-plan` give a
+  `graph-broken` reason the same one rebuild before halting.
 - `[RULE] crash-classified-not-fabricated` — `_graphQueryCli` MUST inspect `result.status`/`result.stderr`; a
   non-zero exit with no valid envelope maps to `graph-broken`, never `graph-unavailable`.
 - `[RULE] unknown-reason-fails-closed-to-broken` — any unrecognised `ok:false` reason (incl. legacy

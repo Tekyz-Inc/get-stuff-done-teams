@@ -304,18 +304,24 @@ function walkFiles(dir, root, out) {
   return out;
 }
 
-function hasCode(projectDir) {
+/** The project's own code files, repo-relative: what has-code counts and what the scan plan cuts. */
+function listCodeFiles(projectDir) {
   const { loadGraphExcludes, listGitVisibleFiles } = require('./gsd-t-graph-exclude.cjs');
   const excludes = loadGraphExcludes(projectDir);
   const listed = listGitVisibleFiles(projectDir);
   const files = listed === null ? walkFiles(projectDir, projectDir, []) : listed;
-  const code = files.filter((rel) => {
+  return files.filter((rel) => {
     const name = path.posix.basename(rel);
     if (name.startsWith('.')) return false;
     if (NOT_CODE_DIRS.test(rel) || NOT_CODE_NAMES.test(name)) return false;
     if (NOT_CODE_EXTS.has(path.posix.extname(name).toLowerCase())) return false;
+    if (!fs.existsSync(path.join(projectDir, rel))) return false; // tracked, deleted in the working tree
     return !excludes.isExcluded(rel);
   });
+}
+
+function hasCode(projectDir) {
+  const code = listCodeFiles(projectDir);
   return { ok: true, exitCode: EXIT_OK, hasCode: code.length > 0, codeFiles: code.length, sample: code.slice(0, 5) };
 }
 
@@ -380,4 +386,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { plan, splitSlice, measurePath, countLines, hasCode, DEFAULT_MIN, DEFAULT_MAX };
+module.exports = { plan, splitSlice, measurePath, countLines, hasCode, listCodeFiles, isSnapshotExportDir, DEFAULT_MIN, DEFAULT_MAX };

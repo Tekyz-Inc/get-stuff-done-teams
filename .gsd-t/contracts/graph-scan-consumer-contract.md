@@ -1,14 +1,27 @@
 # Contract: Graph Scan Consumer Wiring
 
-**Status:** STABLE — M94-D6-T1 complete (2026-06-26).
+**Status:** STABLE — rewritten 2026-12-09 for the rebuilt scan. The M94-D6 text (2026-06-26) is kept below as history; its wiring sections are marked withdrawn.
 **Owner:** d6-scan-wiring
 **Consumers:** none (terminal consumer — the falsifiable payoff)
-**Version:** 1.0.0 (STABLE — all T1 acceptance criteria met: additive wiring, INSIGHT-delta-only AC-4, ac4Verdict machine-checkable, deterministic structural-finding identity, Atos SHA pin, announced fallback)
+**Version:** 2.0.0 (2026-12-09 — scan rebuilt: the planner owns the graph check, reviewers query the graph themselves, nothing is injected, no fallback). 1.0.0 was the M94-D6 additive wiring.
 
 ## Purpose
+How `/gsd-t-scan` uses the code graph. Since 2026-12-09 the scan needs a usable graph before it starts, and its reviewers ask the graph their own structure questions; nothing is pre-computed and injected.
+
+## Current behaviour (2026-12-09)
+- **The graph check is a program, not an agent.** `gsd-t scan-plan` (`bin/gsd-t-scan-plan.cjs`) runs the query CLI's `status` itself and reads the JSON envelope. No model relays or rewords the result.
+- **Missing or broken → rebuilt once.** When `status` is not ok, the planner runs `gsd-t graph index` once and asks again, for a missing index and a broken one alike.
+- **Still unusable → the scan stops.** The planner prints `{ok:false, status:"graph-unavailable", graphState, reason, detail, remedy}` and exits 3. No plan is written and no reviewer runs. `graphState` comes from the shared classifier (`bin/gsd-t-graph-availability.cjs`); a failed build is reported as `BROKEN` / `index-build-failed`. `[RULE] graph-failure-halts-never-greps`
+- **No grep fallback and no graph-free mode.** There is no `graphMode`, no "disabled" baseline run and no wiring ledger line for the scan.
+- **Reviewers query the graph themselves.** Each reviewer is told to answer structure questions with `gsd-t graph who-calls | who-imports | blast-radius | body`, to check who is affected before setting a severity and to confirm code is unused before calling it dead. `gsd-t graph <verb>` rebuilds a missing or broken index once by itself and exits 1 if the graph is still unavailable.
+- **Sandbox.** `templates/workflows/gsd-t-scan.workflow.js` runs no CLI call: the planner runs before it and the reviewers use their own Bash. No `require`/`fs`/`child_process`.
+
+## Purpose as written for M94 — WITHDRAWN 2026-12-09
 How `/scan` (the FIRST narrow consumer) consumes the deterministic query CLI's pre-computed structural slice ADDITIVELY — the current `/scan` architecture is kept FULLY INTACT (it works, it's praised; Destructive Action Guard). The graph makes scan's structural findings ACCURATE (graph-derived, not LLM-reconstructed), it does NOT replace scan's enumerate-and-deep-read pipeline.
 
 ## AC-4 — what the graph actually does for scan (INSIGHT DELTA ONLY — user rescope 2026-06-25)
+
+*Historical record (M94). AC-4 was measured against the scan as it was before 2026-12-09: a structural slice injected into `scanSlice` finders, and a no-graph baseline run. The rebuilt scan has neither, so the two-run protocol below cannot be re-run on it. The recorded result and its hard-gate test stand as the record of that measurement.*
 
 **SCOPE DECISION (user, 2026-06-25):** AC-4 = **INSIGHT delta only**. M94 keeps the CURRENT `/scan` architecture fully intact; the graph is wired ADDITIVELY. AC-4 is NOT a speed claim and NOT a files-read claim — both were UNBINDABLE without redesigning scan's enumerate-EVERY-file logic-bug mandate (finding in-file logic defects genuinely requires reading the file; a relationship graph holds no logic, so it cannot displace that read). That redesign is a SEPARATE future milestone ("re-think `/scan` from the graph up"), recorded out-of-scope below.
 
@@ -64,20 +77,26 @@ The INSIGHT ⊇ comparison MUST be over a deterministic structural-finding IDENT
 
 This gives the AC-4 headline a HALT path matching K1 / K2 / AC-3 — the gate can always resolve to PASS-via-proof, PASS-via-rescope, or FAIL-forcing-descope, never to an unbounded "findings still match, try again" loop.
 
-## Wiring (additive — current scan kept intact)
+## Wiring (additive — current scan kept intact) — WITHDRAWN 2026-12-09
+
+*Withdrawn: the scan no longer queries `dead-code` / `dangling` / `cluster` up front, injects no slice, and has no `graphMode`. See Current behaviour. The three rules below are kept as the M94 record; nothing enforces them on the rebuilt scan.*
 - **build:** if `store.exists()` is false → `build_index(repo)` first
 - **query + inject:** query the D5 CLI (`dead-code` / `dangling` / `cluster`) for the structural slice and INJECT it into the `scanSlice` deep-finder agent context — ADDITIVELY, so the deep-finders reason over accurate pre-computed structure. Scan's enumerate-and-deep-read pipeline is NOT removed
 - `[RULE] scan-injects-structural-slice` — scan answers structural questions from the index (accurate, deterministic), additively to its existing content read
 - `[RULE] scan-slice-consumed` — injected slice must REACH a finding (a graph-wired run's output contains ≥1 structural finding byte-traceable to the injected D5 query result — same funcId/symbol/cycle the CLI returned). Merely passing the slice into context that finders never use (the dead-injection trap) does NOT satisfy this rule.
 - `[RULE] no-graph-baseline-proven-graph-free` — when `graphMode === "disabled"` (the AC-4 no-graph baseline), the graph-query call-count MUST be 0 (ZERO graph queries fired). The baseline is genuinely graph-free; any graph query in the disabled path would make the recorded AC-4 baseline set bogus and the INSIGHT gate mis-pass. Test: spy/mock the runCli invocation and assert call-count == 0 when disabled, > 0 when wired.
 
-## Graph unavailable (no fallback, 2026-12-08)
+## Graph unavailable (no fallback, 2026-12-08) — WITHDRAWN 2026-12-09
+
+*Superseded by Current behaviour: the halt moved from the workflow to the planner (exit 3), and a broken index is rebuilt once as well as a missing one.*
 - Index missing → the scan builds it once (`gsd-t graph index`). Query CLI still returns `{ok:false, reason:"graph-unavailable"}` → the scan halts with `status: "failed"`, `reason: "graph-unavailable"` before any finder runs. No grep mode.
 
-## Sandbox (M81)
+## Sandbox (M81) — WITHDRAWN 2026-12-09
+
+*Superseded by Current behaviour: the workflow delegates no query-CLI call at all.*
 - `templates/workflows/gsd-t-scan.workflow.js` stays runtime-native — the query-CLI call is delegated to an inline `agent()` Bash helper; no `require`/`fs`/`child_process`.
 
-## AC-4 measurement protocol (INSIGHT delta only)
+## AC-4 measurement protocol (INSIGHT delta only) — historical (M94)
 - PIN the Atos commit SHA; assert no-graph SHA == graph-wired SHA (both runs on the same pin); fail LOUD on repo-not-found / commit-mismatch (`[RULE] ac4-atos-sha-pinned`).
 - Run BOTH on the SAME pinned SHA, then measure the INSIGHT axis:
   - **Insight:** the structural-findings set + accuracy of the graph-wired run vs the **no-graph baseline**; PASS iff graph-wired ⊇ no-graph findings PLUS ≥1 concrete named finding the no-graph run missed/got-wrong (`[RULE] scan-insight-gate`).
