@@ -85,7 +85,7 @@ git commit -m "$(cat <<'EOF'
 
 Suite: N/N pass.
 
-Co-Authored-By: Claude Opus 4.7 <noreply@anthropic.com>
+{the Co-Authored-By line this session's attribution reminder gives}
 EOF
 )"
 ```
@@ -204,12 +204,8 @@ If anything failed, surface the specific step + error and tell the user what to 
 
 - **Always interactive on the version bump decision** — unless the user pre-specified the bump in `$ARGUMENTS` (e.g., `/cpua patch` or `/cpua minor`).
 - **Never `git add -A`** — explicitly stage by file. Runtime logs and event streams stay out.
-- **Never amend commits** — if anything goes wrong post-commit, create a new commit. (Per global CLAUDE.md.)
+- **Never amend commits** — if anything goes wrong post-commit, create a new commit.
 - **Never skip Step 1 pre-flight** — a broken release worse than a delayed one.
 - **Always use the live system clock** for CHANGELOG and progress.md dates — `[GSD-T NOW]` or `node -e "..."`.
 
 $ARGUMENTS
-
-## Auto-Clear
-
-All work is committed and propagated. Execute `/clear` to free the context window for the next command.

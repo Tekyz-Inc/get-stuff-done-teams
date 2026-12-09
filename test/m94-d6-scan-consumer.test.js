@@ -286,16 +286,6 @@ test("M94-D6-T2: structural slice is NOT injected when wiring disabled (no-graph
     "[RULE] no-graph-baseline-proven-graph-free — the baseline is genuinely graph-free.");
 });
 
-test("M94-D6-T2: structural slice is NOT injected on graph-unavailable fallback", () => {
-  const graphWiringMode = "fallback-announced"; // graph unavailable
-  const structuralSlice = null; // no slice when fallback
-  const graphSliceContext = (graphWiringMode === "wired" && structuralSlice) ? structuralSlice : null;
-
-  assert.strictEqual(graphSliceContext, null,
-    "graphSliceContext MUST be null when graphWiringMode==='fallback-announced'. " +
-    "Fallback is announced, not silent. [RULE] parser-fail-disables-loud-never-silent");
-});
-
 // [Finding B] — slice CONSUMED (byte-traceable to injected D5 result)
 test("M94-D6-T2: [Finding B] graph-wired finding traceable to injected D5 query result", () => {
   // Simulates the requirement that the graph-wired run's output contains ≥1 finding
@@ -337,35 +327,18 @@ test("M94-D6-T2: [Finding B] graph-wired finding traceable to injected D5 query 
     "so the AC-4 delta is falsifiable (not mere LLM run-to-run variance).");
 });
 
-// [Finding C] — fault-injection: graph-unavailable → fallback announced, scan completes
-test("M94-D6-T2: [Finding C] fault-injection — graph-unavailable → announced fallback, scan proceeds", () => {
-  // Simulates the D5 CLI returning {ok:false, reason:"graph-unavailable"}.
-  // The scan MUST: (a) announce the fallback, (b) continue via intact grep-mode.
-
-  const faultInjectedCliResult = { ok: false, reason: "graph-unavailable" };
-
-  // Simulated wiring-phase decision logic (mirrors the workflow)
-  let graphWiringMode;
-  let structuralSlice = null;
-  const announcements = [];
-
-  const statusResult = faultInjectedCliResult;
-  if (!statusResult || !statusResult.ok) {
-    graphWiringMode = "fallback-announced";
-    announcements.push(`GRAPH-FALLBACK (ANNOUNCED): graph index not available (${statusResult.reason}) — scan continues in full grep-mode`);
-  } else {
-    graphWiringMode = "wired";
-    structuralSlice = { deadCode: [], dangling: [], clusters: [], coverage: {}, tier: "unknown" };
-  }
-
-  assert.strictEqual(graphWiringMode, "fallback-announced",
-    "[Finding C] When the D5 CLI returns graph-unavailable, graphWiringMode MUST be 'fallback-announced'.");
-  assert.strictEqual(structuralSlice, null,
-    "[Finding C] structuralSlice MUST remain null on graph-unavailable (no injection).");
-  assert.ok(announcements.length > 0,
-    "[Finding C] The fallback MUST be ANNOUNCED — never silent. At least one announcement log entry.");
-  assert.ok(announcements[0].includes("ANNOUNCED"),
-    "[Finding C] The fallback announcement MUST include the word 'ANNOUNCED'.");
+// [Finding C] — fault-injection: graph-unavailable → the scan HALTS (no grep fallback, 2026-12-08)
+test("M94-D6-T2: [Finding C] graph-unavailable halts the scan before any finder runs", () => {
+  const src = fs.readFileSync(path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js"), "utf8");
+  const wiring = src.indexOf('phase("Graph-Wiring")');
+  const deepScan = src.indexOf('const deep = budget');
+  assert.ok(wiring !== -1 && deepScan > wiring, "Graph-Wiring phase precedes the deep scan");
+  const block = src.slice(wiring, deepScan);
+  const halts = block.split('return { status: "failed", reason: "graph-unavailable"').length - 1;
+  assert.strictEqual(halts, 2,
+    "[Finding C] both unavailable-graph branches return failed inside Graph-Wiring, before any finder. [RULE] broken-graph-halts-never-greps");
+  assert.ok(!block.includes("grep-mode"),
+    "[Finding C] Graph-Wiring has no grep-mode continuation.");
 });
 
 // ─── T3: AC-4 INSIGHT-delta measurement tests ────────────────────────────────

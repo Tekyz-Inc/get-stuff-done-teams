@@ -7,7 +7,7 @@ You are the lead agent. Debug a failing test or runtime error by invoking the ca
 
 ## What this command does
 
-Replaces the M40-era debug-orchestrator scaffolding with a deterministic 2-cycle Workflow per CLAUDE.md Prime Rule ("up to 2 fix attempts before delegating"):
+Replaces the M40-era debug-orchestrator scaffolding with a deterministic 2-cycle Workflow, per the Debugging rule in `~/.claude/CLAUDE.md` (two failed fix cycles on the same symptom, then HALT):
 
 ```
 graph localize → Cycle 1 (diagnose → hypothesis → fix → test → report)
@@ -59,7 +59,7 @@ The Workflow runs up to 2 cycles. Cycle 2 receives Cycle 1's failed hypothesis t
 
 - `complete` → report the root cause, the files edited, and the test result.
 - `blocked-needs-human` → the graph is broken; show the halt message (fix with `gsd-t graph status`).
-- `needs-human` → present root-cause hypothesis + nextStepsIfNotResolved to the user. Do NOT spawn a third cycle; that's the Prime Rule.
+- `needs-human` → present root-cause hypothesis + nextStepsIfNotResolved to the user. Do NOT spawn a third cycle; the Debugging rule halts after two.
 
 ## Graph-Enhanced Debugging — READER + WRITER Pattern (M94-D11)
 

@@ -111,8 +111,6 @@ If yes, read `.gsd/` state and create equivalent `.gsd-t/` structure.
 .gsd-t/
 ├── contracts/
 │   └── .gitkeep
-├── domains/
-│   └── .gitkeep
 ├── progress.md
 ├── token-log.md
 └── qa-issues.md
@@ -156,19 +154,8 @@ Create `.gsd-t/progress.md`:
 ## Status: INITIALIZED
 ## Date: {today YYYY-MM-DD HH:MM TZ — source from the live `[GSD-T NOW]` signal; never date-only}
 
-## Milestones
-| # | Milestone | Status | Domains |
-|---|-----------|--------|---------|
-| 1 | {TBD} | not started | TBD |
-
-## Domains
-(populated as work is planned)
-
 ## Contracts
-(populated as work is planned)
-
-## Integration Checkpoints
-(populated during plan phase)
+(listed as contracts are written to `.gsd-t/contracts/`)
 
 ## Decision Log
 - {date}: Project initialized with GSD-T workflow
@@ -210,7 +197,6 @@ Create a starter template:
 This project uses contract-driven development.
 - State: .gsd-t/progress.md
 - Contracts: .gsd-t/contracts/
-- Domains: .gsd-t/domains/
 ```
 
 If `CLAUDE.md` exists but doesn't reference GSD-T, append the GSD-T section.
@@ -300,19 +286,19 @@ If there's existing source code:
 After initialization, verify all created documentation is consistent:
 
 ### Always update:
-1. **`.gsd-t/progress.md`** — Already created in Step 3, verify it's complete
-2. **`CLAUDE.md`** — Already handled in Step 4, verify GSD-T section is present and references all docs
+1. **`.gsd-t/progress.md`** — Already created in Step 5, verify it's complete
+2. **`CLAUDE.md`** — Already handled in Step 6, verify GSD-T section is present and references all docs
 
 ### Check if affected:
-3. **`docs/requirements.md`** — If existing code was scanned (Step 7), verify requirements doc reflects discovered functionality
+3. **`docs/requirements.md`** — If existing code was scanned (Step 9), verify requirements doc reflects discovered functionality
 4. **`docs/architecture.md`** — If existing code was scanned, verify architecture doc reflects the actual system structure
-5. **`README.md`** — Already handled in Step 6, verify it links to docs/ and reflects project state
+5. **`README.md`** — Already handled in Step 8, verify it links to docs/ and reflects project state
 
 ### Skip what's not affected — init creates docs, so most ripple is about consistency verification.
 
 ## Step 11: Playwright Setup (MANDATORY)
 
-M50: this step is now executable code, not prose. The `bin/gsd-t.js init` flow calls `installPlaywright(projectDir)` from `bin/playwright-bootstrap.cjs` automatically when `hasUI(projectDir) && !hasPlaywright(projectDir)`. See `.gsd-t/contracts/playwright-bootstrap-contract.md`.
+`gsd-t init` runs this step in code. The `bin/gsd-t.js init` flow calls `installPlaywright(projectDir)` from `bin/playwright-bootstrap.cjs` automatically when `hasUI(projectDir) && !hasPlaywright(projectDir)`. See `.gsd-t/contracts/playwright-bootstrap-contract.md`.
 
 The installer:
 1. Detects the package manager via `detectPackageManager(projectDir)` (`pnpm-lock.yaml` → `pnpm`; `yarn.lock` → `yarn`; `bun.lockb` → `bun`; default `npm`).
@@ -346,8 +332,8 @@ This creates `CLAUDE.md updates.md` — an append-only log of CLAUDE.md changes.
 After initialization:
 
 1. **If existing code with tests**: Run the full test suite to establish a baseline. Document results in `.gsd-t/progress.md`
-2. **If existing code without tests**: Playwright is now set up (Step 7.6) — note unit test framework should be added as part of the first milestone
-3. **If greenfield**: Playwright is ready. Note that unit test infrastructure should be added in Milestone 1
+2. **If existing code without tests**: Playwright is now set up (Step 11) — note that a unit test framework should be added with the first feature work
+3. **If greenfield**: Playwright is ready. Note that unit test infrastructure should be added with the first feature work
 4. **Verify init outputs**: Confirm all created files exist and are non-empty
 
 ## Step 13: Report
@@ -360,7 +346,3 @@ Tell the user:
    - Existing code: "Run /gsd-t-scan for a deep codebase analysis"
 
 $ARGUMENTS
-
-## Auto-Clear
-
-All work is committed to project files. Execute `/clear` to free the context window for the next command.

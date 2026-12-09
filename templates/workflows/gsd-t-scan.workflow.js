@@ -32,10 +32,10 @@ export const meta = {
   phases: [
     { title: "Preflight",     detail: "branch + prior-register check (agent via Bash)" },
     { title: "Probe",         detail: "volume probe → per-area slice list", model: "sonnet" },
-    { title: "Graph-Wiring",  detail: "M94-D6: build index if absent + query structural slice (dead-code/dangling/cluster) → inject into finders ADDITIVELY; fallback announced on graph-unavailable", model: "haiku" },
+    { title: "Graph-Wiring",  detail: "M94-D6: build index if absent + query structural slice (dead-code/dangling/cluster) → inject into finders ADDITIVELY; halts on graph-unavailable", model: "haiku" },
     { title: "Deep Scan",     detail: "pipeline: per-slice deep finder (graph-augmented when wired) → single verify" },
-    { title: "Synthesis",     detail: "archive prior + write fresh register (type-grouped within severity) + git", model: "opus" },
-    { title: "Consolidation", detail: "opus + graph-assisted: high-confidence clusters of TDs to fix as one workstream → appended to register", model: "opus" },
+    { title: "Synthesis",     detail: "archive prior + write fresh register (type-grouped within severity) + git" },
+    { title: "Consolidation", detail: "graph-assisted: high-confidence clusters of TDs to fix as one workstream → appended to register" },
     { title: "Document",      detail: "living docs + 5 dimension files (per-doc fan-out)" },
     { title: "Plain-English", detail: "non-technical companion: batched gen + severity-grouped chunked write" },
   ],
@@ -295,10 +295,10 @@ const GRAPH_SLICE_SCHEMA = {
 
 // M94-D6: structuralSlice — the pre-computed structural findings from the D5 CLI.
 // Populated by the Graph-Wiring phase (after Probe, before Deep Scan) when graphMode==="wired".
-// Null when graphMode==="disabled" (no-graph baseline) or graph-unavailable (fallback).
+// Null when graphMode==="disabled" (no-graph baseline). A graph that is unavailable halts the scan.
 // [RULE] scan-injects-structural-slice / [RULE] no-graph-baseline-proven-graph-free
 let structuralSlice = null;   // { deadCode, dangling, clusters, coverage, tier } | null
-let graphWiringMode = "pending"; // "wired" | "fallback-announced" | "disabled"
+let graphWiringMode = "pending"; // "wired" | "disabled"
 
 // M94-D6: runCli — inline async helper that delegates the D5 graph-query CLI to an
 // agent() Bash. M81 invariant: NO require/fs/child_process in the orchestrator body —
@@ -331,12 +331,16 @@ const _GRAPH_CLI_ENVELOPE_SCHEMA = {
     coverage: {                   description: "coverage envelope when the verb returns one" },
   },
 };
+// Every graph command carries its own `cd <project> &&`. "Use cwd …" in the prompt was advice a
+// relay agent could skip: on 2026-12-08 the dead-code query ran in the session's folder and fed
+// another project's 128 candidates into the finders.
+const _cdProject = `cd '${String(projectDir).replace(/'/g, "'\\''")}' && `;
 async function runCli(verb, target, label) {
   const targetArg = target ? ` '${String(target).replace(/'/g, "'\\''")}'` : "";
   const prompt = [
     `Run the GSD-T graph-query CLI for the project at \`${projectDir}\` and report its result. Steps:`,
-    `1. If \`${projectDir}/bin/gsd-t-graph-query-cli.cjs\` exists, run: \`node ${projectDir}/bin/gsd-t-graph-query-cli.cjs ${verb}${targetArg}\` (set via="local"). Otherwise run: \`gsd-t graph ${verb}${targetArg}\` (set via="global"). Use cwd \`${projectDir}\`. Do NOT redirect stderr — capture it.`,
-    `2. The command prints ONE JSON envelope to stdout. Parse it. Set ok = (the parsed envelope's "ok" field === true). Copy its "results", "tier", and "coverage" fields through if present.`,
+    `1. If \`${projectDir}/bin/gsd-t-graph-query-cli.cjs\` exists, run EXACTLY: \`${_cdProject}node bin/gsd-t-graph-query-cli.cjs ${verb}${targetArg}\` (set via="local"). Otherwise run EXACTLY: \`${_cdProject}gsd-t graph query ${verb}${targetArg}\` (set via="global"; \`graph query\` prints the JSON envelope — plain \`gsd-t graph status\` prints text for people, and \`gsd-t graph dead-code\` does not exist). Keep the \`cd\` — the command must run inside the project. Do NOT redirect stderr — capture it.`,
+    `2. The command prints ONE JSON envelope to stdout. Parse it. Set ok = (the parsed envelope's "ok" field === true). Copy its "results", "tier", and "coverage" fields through if present. When the envelope's "ok" is false, set "reason" to the envelope's own "reason" value EXACTLY (for example graph-absent) — that one token and nothing else, no explanation.`,
     `3. If the command exits non-zero, prints no JSON, or stdout is not valid JSON: set ok=false and put a short reason in "reason" — "cli-not-found" if the file/binary was missing, else "cli-error", else "non-json-output" — and append the first ~200 chars of stderr.`,
     `Do NOT do any other work. ONLY run this one command and report the structured result.`,
   ].join("\n");
@@ -359,7 +363,7 @@ async function runCli(verb, target, label) {
 async function runCliBuild() {
   const prompt = [
     `Build the GSD-T code-graph index for the project at \`${projectDir}\`, then report. Steps:`,
-    `1. If \`${projectDir}/bin/gsd-t.js\` exists, run: \`node ${projectDir}/bin/gsd-t.js graph index\` (via="local"). Otherwise run: \`gsd-t graph index\` (via="global"). Use cwd \`${projectDir}\`. This may take up to a few minutes on a large repo — wait for it to finish. Do NOT redirect stderr.`,
+    `1. If \`${projectDir}/bin/gsd-t.js\` exists, run EXACTLY: \`${_cdProject}node bin/gsd-t.js graph index\` (via="local"). Otherwise run EXACTLY: \`${_cdProject}gsd-t graph index\` (via="global"). Keep the \`cd\` — the index must be built inside the project. This may take up to a few minutes on a large repo — wait for it to finish. Do NOT redirect stderr.`,
     `2. Set ok=true if the command exits 0 (the index built). Set ok=false with a short reason + first ~200 chars of stderr otherwise.`,
     `Do NOT do any other work. ONLY run this one build command and report the structured result.`,
   ].join("\n");
@@ -412,16 +416,23 @@ async function runSliceBudget(rawSliceList) {
   return r || { ok: false, reason: "no-result" };
 }
 
-// Broken-Graph-Halts (EXEMPT carve-out): scan continues in announced grep-mode when the
-// graph is unavailable, but it MUST DISTINGUISH absent from broken. On ABSENT it builds
-// once (below); on BROKEN it must name BROKEN loudly, not treat it as merely un-indexed.
+// Broken-Graph-Halts: the scan never continues without the graph. On ABSENT it builds
+// once (below); on BROKEN, or when the build fails, it halts and names the state.
 // Routes the reason through the ONE shared classifier via Bash.
 // [RULE] one-availability-classifier [RULE] unknown-reason-fails-closed-to-broken
-async function classifyGraphFailure(reason, detail) {
+// The reason reaches the classifier as its leading token only. The relay agent sometimes
+// returns "graph-absent: <a sentence>" — passed whole, the classifier saw an unknown reason
+// and called an un-indexed project BROKEN, so the index was never built (2026-12-08).
+function reasonToken(reason) {
+  const m = /^[a-z][a-z0-9-]*/i.exec(String(reason || "").trim());
+  return m ? m[0] : "";
+}
+async function classifyGraphFailure(rawReason, detail) {
+  const reason = reasonToken(rawReason);
   const r = await agent(
     [
       `Classify a GSD-T graph-availability failure for the project at \`${projectDir}\`. Steps:`,
-      `1. If \`${projectDir}/bin/gsd-t-graph-availability.cjs\` exists, run: \`node ${projectDir}/bin/gsd-t-graph-availability.cjs classify '${String(reason || "").replace(/'/g, "'\\''")}' '${String(detail || "").replace(/'/g, "'\\''")}'\` (via="local"). Otherwise run: \`gsd-t graph-availability classify '${String(reason || "")}' '${String(detail || "")}'\` (via="global"). cwd \`${projectDir}\`.`,
+      `1. If \`${projectDir}/bin/gsd-t-graph-availability.cjs\` exists, run EXACTLY: \`${_cdProject}node bin/gsd-t-graph-availability.cjs classify '${reason}' '${String(detail || "").replace(/'/g, "'\\''")}'\` (via="local"). Otherwise run EXACTLY: \`${_cdProject}gsd-t graph-availability classify '${reason}' '${String(detail || "").replace(/'/g, "'\\''")}'\` (via="global").`,
       `2. The command prints ONE JSON envelope with a "state" field ("ABSENT" or "BROKEN"). Copy "state" up to the top level of your reply.`,
       `Do NOT do any other work.`,
     ].join("\n"),
@@ -607,7 +618,7 @@ let probeFaults = probePlaceholderFaults(probe);
 if (probeFaults.length) {
   log(`⚠ PROBE DID NOT MEASURE — the answer has the right shape but not the work behind it:`);
   for (const f of probeFaults) log(`   · ${f}`);
-  log(`   retrying on opus with the fault named.`);
+  log(`   retrying on the session's model with the fault named.`);
 
   const retry = await agent(
     [
@@ -620,12 +631,12 @@ if (probeFaults.length) {
       `Count the files. Count the lines. Find the routes, the database tables, the components, and the distinct business areas. Those NUMBERS go in \`totals\`.`,
       `Then carve the codebase into slices by business capability, one slice per real area of the product. A single slice owning the whole tree is not an answer.`,
     ].join("\n"),
-    { label: "volume-probe (retry on opus)", phase: "Probe", schema: PROBE_SCHEMA, model: "opus" }
+    { label: "volume-probe (retry on session model)", phase: "Probe", schema: PROBE_SCHEMA }
   );
 
   const retryFaults = probePlaceholderFaults(retry);
   if (retry && Array.isArray(retry.slices) && retry.slices.length && retryFaults.length === 0) {
-    log(`✓ probe recovered on opus — ${retry.slices.length} slice(s), totals=${JSON.stringify(retry.totals)}`);
+    log(`✓ probe recovered on the session's model — ${retry.slices.length} slice(s), totals=${JSON.stringify(retry.totals)}`);
     probe = retry;
   } else {
     // Both attempts produced a stand-in. Scanning it would read a fraction of the
@@ -776,19 +787,18 @@ if (graphMode === "disabled") {
         log(`graph-wiring: index build FAILED [${(buildResult && buildResult.reason) || "build-failed"}] — graph now BROKEN (build infra failing).`);
       }
     } else {
-      // BROKEN — do NOT waste a build; name it loudly (announced carve-out continues grep-mode).
+      // BROKEN — do NOT waste a build; name it loudly (the scan halts just below).
       log(`graph-wiring: graph BROKEN (${_reason}) — NOT merely un-indexed; a build won't fix it. Fix it: gsd-t graph status.`);
     }
   }
   if (!statusResult || !statusResult.ok) {
-    // Graph still unavailable — classify for an honest ABSENT-vs-BROKEN message, then
-    // announce fallback and continue with intact grep-mode scan (exempt carve-out).
-    // [RULE] parser-fail-disables-loud-never-silent [RULE] broken-graph-halts-never-greps (carve-out: name BROKEN loudly)
-    graphWiringMode = "fallback-announced";
+    // Graph still unavailable after the one build attempt — HALT. No grep fallback (2026-12-08).
+    // [RULE] broken-graph-halts-never-greps
     const _finReason = (statusResult && statusResult.reason) || "graph-broken";
     const _finState = await classifyGraphFailure(_finReason, statusResult && statusResult.detail);
-    log(`⚠ GRAPH-FALLBACK (ANNOUNCED): graph ${_finState} [reason=${_finReason}, via=${(statusResult && statusResult.via) || "?"}] — scan continues in full grep-mode (today's architecture, intact). Structural findings from LLM reconstruction only.${_finState === "BROKEN" ? " NOTE: graph is BROKEN, not merely absent — fix it (gsd-t graph status)." : ""}`);
-    await persistWiringMode("fallback-announced"); // M99 D2 [RULE] wiring-mode-three-states
+    const _detail = `graph ${_finState} [reason=${_finReason}, via=${(statusResult && statusResult.via) || "?"}] — scan halted before any finder ran. Fix it: gsd-t graph status, then re-run the scan.`;
+    log(`⛔ GRAPH-UNAVAILABLE: ${_detail}`);
+    return { status: "failed", reason: "graph-unavailable", graphState: _finState, detail: _detail };
   } else {
     // Step 2: query the structural slice (dead-code + dangling + clusters).
     // These are the findings the deep-finders currently reconstruct by reading files (error-prone);
@@ -804,10 +814,11 @@ if (graphMode === "disabled") {
                   (clusterResult  && clusterResult.ok);
 
     if (!allOk) {
-      // All three verbs returned graph-unavailable — announce fallback.
-      graphWiringMode = "fallback-announced";
-      log(`⚠ GRAPH-FALLBACK (ANNOUNCED): all structural-slice queries returned graph-unavailable — scan continues in full grep-mode. Dead-code / dangling / cluster findings from LLM reconstruction only.`);
-      await persistWiringMode("fallback-announced"); // M99 D2 [RULE] wiring-mode-three-states
+      // All three verbs returned graph-unavailable — HALT. No grep fallback (2026-12-08).
+      // [RULE] broken-graph-halts-never-greps
+      const _detail = `graph status was ok but dead-code, dangling and cluster all returned graph-unavailable — scan halted before any finder ran. Fix it: gsd-t graph status, then re-run the scan.`;
+      log(`⛔ GRAPH-UNAVAILABLE: ${_detail}`);
+      return { status: "failed", reason: "graph-unavailable", graphState: "BROKEN", detail: _detail };
     } else {
       // Structural slice assembled — will be injected into scanSlice finder agents.
       structuralSlice = {
@@ -916,7 +927,7 @@ function finderPrompt(slice, graphSliceContext) {
 // from any slice) must acquire. Work fans out naturally; the gate alone enforces the
 // cap. The instant any agent finishes, the next queued one starts → always ≈10 in
 // flight while work remains = max throughput at a safe ceiling. (All gated agents are
-// Sonnet; the lone Opus synthesis runs after, ungated.)
+// Sonnet or the session's model; synthesis runs after, ungated.)
 const MAX_CONCURRENT = 10;
 
 // Minimal counting semaphore: acquire() resolves when a permit is free; release()
@@ -1007,8 +1018,8 @@ function sleep(ms) { return new Promise((res) => setTimeout(res, ms)); }
 // 08-05 and 52% on 08-10 across 680 agents.
 //
 // So: stay on Sonnet for cost, tell attempt 2 exactly what went wrong, and send
-// attempt 3 to the model that has never done it. Opus is paid for only by the
-// slices that actually stumble.
+// attempt 3 to the session's model (no pin — it follows whatever the user runs).
+// That model is paid for only by the slices that actually stumble.
 const UNWRAP_HINT = [
   ``,
   `!! YOUR PREVIOUS ATTEMPT WAS REJECTED. The most likely reason, by far:`,
@@ -1041,24 +1052,24 @@ async function runFinder(slice, graphSliceContext) {
       log(`✓ finder slice "${slice.key}" recovered on attempt 2 (sonnet)`);
       return r;
     }
-    log(`⚠ finder slice "${slice.key}" attempt 2 (sonnet) returned no valid output — escalating to opus`);
+    log(`⚠ finder slice "${slice.key}" attempt 2 (sonnet) returned no valid output — escalating to the session's model`);
   } catch (e) {
-    log(`⚠ finder slice "${slice.key}" attempt 2 (sonnet) threw: ${e && e.message} — escalating to opus`);
+    log(`⚠ finder slice "${slice.key}" attempt 2 (sonnet) threw: ${e && e.message} — escalating to the session's model`);
   }
 
-  // Attempt 3 — the model that has never done this. Paid for only by the
+  // Attempt 3 — the session's model (no pin). Paid for only by the
   // slices that actually stumble.
   try {
     const r = await gatedAgent(basePrompt + UNWRAP_HINT, {
-      label: `find:${slice.key} (retry on opus)`, phase: "Deep Scan", schema: FINDER_SCHEMA, model: "opus",
+      label: `find:${slice.key} (retry on session model)`, phase: "Deep Scan", schema: FINDER_SCHEMA,
     });
     if (r && Array.isArray(r.findings)) {
-      log(`✓ finder slice "${slice.key}" recovered on attempt 3 (opus)`);
+      log(`✓ finder slice "${slice.key}" recovered on attempt 3 (session model)`);
       return r;
     }
-    log(`⚠ finder slice "${slice.key}" attempt 3 (opus) returned no valid output`);
+    log(`⚠ finder slice "${slice.key}" attempt 3 (session model) returned no valid output`);
   } catch (e) {
-    log(`⚠ finder slice "${slice.key}" attempt 3 (opus) threw: ${e && e.message}`);
+    log(`⚠ finder slice "${slice.key}" attempt 3 (session model) threw: ${e && e.message}`);
   }
 
   return null; // every attempt failed → dropped slice, and the run HALTS on it
@@ -1116,7 +1127,7 @@ async function scanSlice(slice) {
       ].join("\n");
 
       // Attempt 1 — sonnet. Attempt 2 names the likely mistake and escalates to
-      // the model that has never made it. Same shape as the finder escalation.
+      // the session's model. Same shape as the finder escalation.
       const attempt1 = await gatedAgent(verifyPrompt, {
         label: `verify:${sliceKey}#${batchNo + 1}`, phase: "Deep Scan",
         schema: VERIFY_BATCH_SCHEMA, model: "sonnet",
@@ -1124,8 +1135,8 @@ async function scanSlice(slice) {
       const v = (attempt1 && Array.isArray(attempt1.verdicts)) ? attempt1 : await gatedAgent(
         verifyPrompt + UNWRAP_HINT,
         {
-          label: `verify:${sliceKey}#${batchNo + 1} (retry on opus)`, phase: "Deep Scan",
-          schema: VERIFY_BATCH_SCHEMA, model: "opus",
+          label: `verify:${sliceKey}#${batchNo + 1} (retry on session model)`, phase: "Deep Scan",
+          schema: VERIFY_BATCH_SCHEMA,
         }
       );
 
@@ -1310,7 +1321,7 @@ if (allFindings.length > 1) {
         ``,
         dedupList.slice(0, 120000),
       ].join("\n"),
-      { label: "synthesis:dedup", phase: "Synthesis", schema: DEDUP_SCHEMA, model: "opus" }
+      { label: "synthesis:dedup", phase: "Synthesis", schema: DEDUP_SCHEMA }
     );
     mergeGroups = (d && Array.isArray(d.groups)) ? d.groups : [];
   } catch (e) {
@@ -1479,7 +1490,7 @@ async function architectPass(findings) {
 
     const r = await gatedAgent(prompt, {
       label: `architect ${ci + 1}/${chunks.length}`, phase: "Architect",
-      schema: ARCHITECT_SCHEMA, model: "opus",
+      schema: ARCHITECT_SCHEMA,
     });
     return (r && Array.isArray(r.placements)) ? r : null;
   }));
@@ -1635,11 +1646,9 @@ function fmtChunks(today) {
   head.push(`**Date:** ${today}`);
   head.push(`**Slices run:** ${slices.length} | **Coverage:** ${coverageComplete ? `FULL - all ${slices.length} slices succeeded` : `PARTIAL - ${succeededCount}/${slices.length} succeeded`}`);
   head.push(`**Verified findings:** ${counts.total}`, "");
-  // M99 D2 T4: stamp graphWiringMode into the header (north-star: invisible fallback leaves a trace).
-  // A `fallback-announced` mode co-occurring with a same-window outcome:'hit' is the machine-visible
-  // NiceNote scan-#12 contradiction. [RULE] wiring-mode-three-states
-  const _wiringEmoji = { "wired": "✅", "fallback-announced": "⚠️", "disabled": "🚫", "pending": "⏳" };
-  head.push(`**Graph wiring:** ${_wiringEmoji[graphWiringMode] || "?"} \`${graphWiringMode}\` (WIRED = graph answered structural queries; fallback-announced = graph unavailable, fell back to grep; disabled = no-graph baseline)`, "");
+  // M99 D2 T4: stamp graphWiringMode into the header.
+  const _wiringEmoji = { "wired": "✅", "disabled": "🚫", "pending": "⏳" };
+  head.push(`**Graph wiring:** ${_wiringEmoji[graphWiringMode] || "?"} \`${graphWiringMode}\` (WIRED = graph answered structural queries; disabled = no-graph baseline)`, "");
   head.push(`> Effort estimates use GSD-T-native units (domain / wave / spawn / token-spend). Never human-hours.`);
   head.push(`> TD numbering continues from the prior register (if any, archived). This scan begins at **TD-${tdStart}**.`, "");
   if (!coverageComplete) head.push(`> ⚠️ **PARTIAL COVERAGE - ${failedSlices.length} of ${slices.length} codebase areas were NOT scanned this pass** (failed to return findings): ${ascii(failedSlices.join(", "))}. Findings UNDER-COUNT the real debt. Re-run (resume) for full coverage.`, "");
@@ -1761,7 +1770,7 @@ log(`register written in ${chunkOk}/${chunks.length} chunks (${counts.total} fin
 const synthesis = { status: "written", counts, archivePath, tdRange: `TD-${tdStart}..TD-${lastTd}`, finalFindings };
 log(`register written: ${JSON.stringify(synthesis.counts)} (${synthesis.tdRange})`);
 
-// ── Consolidation Opportunities (opus + graph-assisted) ────────────────────────
+// ── Consolidation Opportunities (graph-assisted) ────────────────────────
 // After the register is written (TD numbers final), cluster HIGH-CONFIDENCE groups
 // of TDs that share a root and should be fixed as ONE workstream (duplicate-function
 // families, batch dead-code deletions, a guard-pattern missing across N sites, god-file
@@ -1819,7 +1828,7 @@ try {
       ``,
       consInput.slice(0, 140000),
     ].join("\n"),
-    { label: "consolidation:cluster", phase: "Consolidation", schema: CONS_SCHEMA, model: "opus" }
+    { label: "consolidation:cluster", phase: "Consolidation", schema: CONS_SCHEMA }
   ).catch((e) => { log(`consolidation cluster failed (non-fatal): ${e && e.message}`); return null; });
 
   const groups = (consAgent && Array.isArray(consAgent.groups)) ? consAgent.groups : [];
@@ -2121,7 +2130,7 @@ return {
   // M94-D6: graph wiring status (surfaced for AC-4 INSIGHT-delta comparison).
   // [RULE] scan-injects-structural-slice / [RULE] no-graph-baseline-proven-graph-free
   graphWiring: {
-    mode: graphWiringMode,  // "wired" | "fallback-announced" | "disabled"
+    mode: graphWiringMode,  // "wired" | "disabled"
     structuralSlicePresent: structuralSlice !== null,
     deadCodeCount: (structuralSlice && structuralSlice.deadCode) ? structuralSlice.deadCode.length : 0,
     danglingCount: (structuralSlice && structuralSlice.dangling) ? structuralSlice.dangling.length : 0,

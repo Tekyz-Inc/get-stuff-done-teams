@@ -154,12 +154,13 @@ test('M112: a failed attempt is TOLD what went wrong', () => {
     'and rule out size, which is the wrong guess an agent makes next');
 });
 
-test('M112: the third attempt escalates to opus', () => {
+test('M112: the third attempt escalates to the session model', () => {
   const fn = src.slice(src.indexOf('async function runFinder'), src.indexOf('async function scanSlice'));
-  assert.match(fn, /retry on opus/, 'the last attempt changes the model');
-  assert.match(fn, /model: "opus"/, 'to the tier measured at 0% wrapping');
+  assert.match(fn, /retry on session model/, 'the last attempt changes the model');
+  assert.ok(!/model: "opus"/.test(fn), 'with no pin — it inherits the session model (2026-12-08)');
   assert.equal((fn.match(/model: "sonnet"/g) || []).length, 2,
-    'the first two attempts stay on sonnet — opus is paid for only by failures');
+    'the first two attempts stay on sonnet — the session model is paid for only by failures');
+  assert.equal((fn.match(/model: /g) || []).length, 2, 'the third attempt names no model at all');
 });
 
 test('M112: every model stays a literal, so the tier lint can still read it', () => {
@@ -172,7 +173,7 @@ test('M112: verify retries too, having had none at all', () => {
   const block = src.slice(src.indexOf('const verifyPrompt'), src.indexOf('const verdict'));
   // The label carries the batch number since v5.11.31 — verification is batched,
   // and the retry escalates the whole batch rather than a single finding.
-  assert.match(block, /verify:\$\{sliceKey\}#\$\{batchNo \+ 1\} \(retry on opus\)/,
+  assert.match(block, /verify:\$\{sliceKey\}#\$\{batchNo \+ 1\} \(retry on session model\)/,
     'one wrapped call used to let findings through unverified');
   assert.match(block, /UNWRAP_HINT/, 'and the retry must say what went wrong');
 });

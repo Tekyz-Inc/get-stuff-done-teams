@@ -26,7 +26,7 @@ bin/          — CLI (gsd-t.js) + tools: graph (gsd-t-graph-*.cjs, scip-*), wor
                 code-search / grep classifiers, install-check, slice-budget,
                 pseudocode-style, claude-md-changelog, playwright-bootstrap
 commands/     — slash commands
-scripts/      — hook scripts (graph guards/intercepts, fallback guard, date guard,
+scripts/      — hook scripts (graph search guard, fallback guard, date guard,
                 changelog hooks, install-heal, update-check, auto-route)
 templates/    — CLAUDE-{global,project}.md, living-doc templates, progress.md,
                 PseudoCode-spec.md, estimate-sheet-spec.md + estimate-config.json,
@@ -93,7 +93,7 @@ Before any of these actions, STOP and ask the user:
 
 ## Pre-Commit Gate (project-specific additions)
 
-The global gate applies first (see `~/.claude/CLAUDE.md`). Additionally for this repo:
+The global `# Commits` rules apply first (see `~/.claude/CLAUDE.md`). Additionally for this repo:
 
 - **Command added/removed/renamed or its behavior changed** → update `README.md` command table, `GSD-T-README.md` + `docs/GSD-T-README.md`, and the command table in `templates/CLAUDE-global.md`. A removed command's leftovers go in `RETIRED_V6` (non-prefixed files) — `gsd-t-*.md` files are removed automatically.
 - **Hook added/removed** → registrar + marker in `bin/gsd-t.js` (`GSDT_HOOK_MARKERS`; retired ones in `RETIRED_V6.hookMarkers`), README hooks table, `docs/infrastructure.md`.
@@ -106,10 +106,10 @@ The global gate applies first (see `~/.claude/CLAUDE.md`). Additionally for this
 ## Don't
 
 - Don't add npm runtime dependencies casually — but don't let zero-dep ship a worse product either.
-- NEVER rename or remove a command without updating every reference file above.
-- NEVER let docs advertise a command that doesn't exist (`test/m112-retired-commands.test.js` checks README).
-- NEVER reintroduce `require`/`fs`/`path`/`child_process`/`process` into a `*.workflow.js`.
-- NEVER `git add -A` here — stage the files you changed.
+- Don't rename or remove a command without updating every reference file above — a stale reference sends users to a command that is gone.
+- Don't let docs advertise a command that doesn't exist (`test/m112-retired-commands.test.js` checks README).
+- Don't reintroduce `require`/`fs`/`path`/`child_process`/`process` into a `*.workflow.js` — the Workflow sandbox has none of them, so the script fails at run time.
+- Don't `git add -A` here — it picks up runtime logs; stage the files you changed.
 
 ## Recovery After Interruption
 

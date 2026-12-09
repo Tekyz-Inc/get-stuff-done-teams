@@ -102,10 +102,11 @@ test('M112: every finding must be placed exactly once', () => {
     'the agent must be told a dropped finding is one nobody sees again');
 });
 
-test('M112: the architect runs on the top model', () => {
+test('M112: the architect runs on the session\'s model (no pin)', () => {
   // Grouping and severity judgment is the highest-stakes reasoning in the scan.
   const fn = SCAN.slice(SCAN.indexOf('async function architectPass'), SCAN.indexOf('const ARCHITECT_SCHEMA'));
   const seg = fn || SCAN;
-  assert.match(SCAN, /label: `architect \$\{ci \+ 1\}\/\$\{chunks\.length\}`, phase: "Architect",\s*\n\s*schema: ARCHITECT_SCHEMA, model: "opus"/,
-    'the architect stage must run on opus');
+  assert.match(SCAN, /label: `architect \$\{ci \+ 1\}\/\$\{chunks\.length\}`, phase: "Architect",\s*\n\s*schema: ARCHITECT_SCHEMA,\s*\n\s*\}\)/,
+    'the architect stage carries no model pin, so it inherits the session model');
+  assert.ok(!/model: "opus"/.test(SCAN), 'no opus pin anywhere in the scan workflow (2026-12-08)');
 });

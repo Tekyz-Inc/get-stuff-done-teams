@@ -4,7 +4,7 @@ argument-hint: <copy|insert|update|delete> <relative-path/filename> [content]
 
 # GSD-T: Global Change — Apply Changes Across All GSD-T Projects
 
-You are applying a file-level change to every GSD-T project registered in `.claude/.gsd-t-projects`. This is a **global** slash command (installed to `~/.claude/commands/`) that enables bulk updates to project configuration, CLAUDE.md files, templates, and any other files that need to stay consistent across the GSD-T ecosystem.
+You are applying a file-level change to every GSD-T project registered in `~/.claude/.gsd-t-projects`. This is a **global** slash command (installed to `~/.claude/commands/`) that enables bulk updates to project configuration, CLAUDE.md files, templates, and any other files that need to stay consistent across the GSD-T ecosystem.
 
 ## Syntax
 
@@ -29,12 +29,9 @@ You are applying a file-level change to every GSD-T project registered in `.clau
 /global-change insert .gsd-t/config.json {"newSetting": true}
 
 /global-change update CLAUDE.md
-- `model: haiku` — mechanical tasks
-- `model: sonnet` (default) — reasoning tasks
+- Run the unit tests before every commit
 %%REPLACE_WITH%%
-- `model: haiku` — mechanical tasks (same as now)
-- `model: sonnet` — mid-tier reasoning: routine code changes, standard refactors, test writing, straightforward synthesis
-- `model: opus` — high-stakes reasoning: architecture decisions, security analysis, complex debugging, cross-module refactors, quality judgment on critical paths
+- Run the unit tests and the E2E suite before every commit
 
 /global-change delete .gsd-t/deprecated-template.md
 ```
@@ -203,7 +200,3 @@ If there were failures, list them with actionable error messages.
 - **The `.gsd-t-projects` file** is maintained by `gsd-t init` (auto-registers) and `gsd-t update` (reads)
 
 $ARGUMENTS
-
-## Auto-Clear
-
-All work is committed to project files. Execute `/clear` to free the context window for the next command.

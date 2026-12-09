@@ -129,11 +129,11 @@ test('M112: a missing or malformed probe result does not throw', () => {
   }
 });
 
-test('M112: the workflow retries the probe on opus, and halts if that fails too', () => {
+test('M112: the workflow retries the probe on the session model, and halts if that fails too', () => {
   assert.match(SCAN, /probePlaceholderFaults/, 'the detector must be wired into the workflow');
-  assert.match(SCAN, /volume-probe \(retry on opus\)/, 'the retry must exist');
-  assert.match(SCAN, /label: "volume-probe \(retry on opus\)", phase: "Probe", schema: PROBE_SCHEMA, model: "opus"/,
-    'and it must escalate — a second sonnet attempt reproduces the same answer');
+  assert.match(SCAN, /volume-probe \(retry on session model\)/, 'the retry must exist');
+  assert.match(SCAN, /label: "volume-probe \(retry on session model\)", phase: "Probe", schema: PROBE_SCHEMA \}/,
+    'and it must leave sonnet — no pin, so it runs on the session model');
   assert.match(SCAN, /reason: "probe-placeholder"/,
     'two stand-ins must halt the scan, never scan the stand-in');
 });

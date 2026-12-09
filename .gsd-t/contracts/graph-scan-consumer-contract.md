@@ -71,8 +71,8 @@ This gives the AC-4 headline a HALT path matching K1 / K2 / AC-3 — the gate ca
 - `[RULE] scan-slice-consumed` — injected slice must REACH a finding (a graph-wired run's output contains ≥1 structural finding byte-traceable to the injected D5 query result — same funcId/symbol/cycle the CLI returned). Merely passing the slice into context that finders never use (the dead-injection trap) does NOT satisfy this rule.
 - `[RULE] no-graph-baseline-proven-graph-free` — when `graphMode === "disabled"` (the AC-4 no-graph baseline), the graph-query call-count MUST be 0 (ZERO graph queries fired). The baseline is genuinely graph-free; any graph query in the disabled path would make the recorded AC-4 baseline set bogus and the INSIGHT gate mis-pass. Test: spy/mock the runCli invocation and assert call-count == 0 when disabled, > 0 when wired.
 
-## Fallback
-- query CLI returns `{ok:false, reason:"graph-unavailable"}` → scan falls back to today's grep mode, ANNOUNCED (never silent). No grep when the index is live.
+## Graph unavailable (no fallback, 2026-12-08)
+- Index missing → the scan builds it once (`gsd-t graph index`). Query CLI still returns `{ok:false, reason:"graph-unavailable"}` → the scan halts with `status: "failed"`, `reason: "graph-unavailable"` before any finder runs. No grep mode.
 
 ## Sandbox (M81)
 - `templates/workflows/gsd-t-scan.workflow.js` stays runtime-native — the query-CLI call is delegated to an inline `agent()` Bash helper; no `require`/`fs`/`child_process`.

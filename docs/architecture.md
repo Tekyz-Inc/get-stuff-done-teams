@@ -141,7 +141,7 @@ gsd-t update            (update-all: same thing — older releases hand off by t
 ```
 gsd-t init [name]
   ├── CLAUDE.md (from CLAUDE-project.md), docs/{requirements,architecture,workflows,infrastructure}.md
-  ├── .gsd-t/progress.md, .gsd-t/contracts/, .gsd-t/domains/
+  ├── .gsd-t/progress.md, .gsd-t/contracts/
   ├── bin/ tools; register in ~/.claude/.gsd-t-projects
   └── Playwright bootstrap when the project has UI and no config
 ```

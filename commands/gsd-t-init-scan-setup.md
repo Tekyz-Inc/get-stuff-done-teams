@@ -109,7 +109,7 @@ All subsequent steps run from inside the project directory.
 
 Execute the full init workflow (same as `/gsd-t-init`):
 
-1. Create `.gsd-t/` directory structure (contracts/, domains/, progress.md, token-log.md, qa-issues.md)
+1. Create `.gsd-t/` directory structure (contracts/, progress.md, token-log.md, qa-issues.md)
 2. Ensure `CLAUDE.md` exists (create starter if missing, append GSD-T section if present without it)
 3. Create `docs/` with all 4 living document templates (skip existing files)
 4. Ensure `README.md` exists
@@ -159,11 +159,11 @@ The Workflow's fan-out scales with codebase volume automatically — no team-mod
 
 **A project with no code yet** (only documents and GSD-T's own files) returns `status: "nothing-to-scan"` before any scan agent runs. Say "Nothing to scan yet" and skip Step 4a; continue with Step 5.
 
-**ALWAYS run the scan on every invocation, even on a fully-onboarded project.** Existing `techdebt.md` is archived to `techdebt_YYYY-MM-DD.md` and the scan regenerates it (TD numbering continues). **NEVER skip the scan because `.gsd-t/` or `scan/*.md` already exist — stale scan docs are the exact failure this command prevents.** Archiving is designed behavior, NOT a destructive action, and does NOT require user approval.
+Run the scan on every invocation, even on a fully-onboarded project: stale scan docs are the failure this command prevents, so existing `.gsd-t/` or `scan/*.md` files are not a reason to skip it. Existing `techdebt.md` is archived to `techdebt_YYYY-MM-DD.md` and the scan regenerates it (TD numbering continues). Archiving is designed behavior, not a destructive action, and needs no user approval.
 
 ### 4a. Post-scan completeness check (catches a hand-driven / incomplete scan)
 
-After the scan returns, VERIFY the packaged 7-phase Workflow actually ran by confirming its expected outputs exist and are fresh (mtime within this run):
+After the scan returns, VERIFY the packaged Workflow actually ran by confirming its expected outputs exist and are fresh (mtime within this run):
 
 - `.gsd-t/techdebt.md` (regenerated) **and** at least the 5 `.gsd-t/scan/*.md` dimension files
 - the merged living docs (architecture/workflows/infrastructure/requirements touched this run)
@@ -207,12 +207,8 @@ Next steps:
 
 ### Autonomy Behavior
 
-**Level 3 (Full Auto)**: Run all steps without pausing. Only stop if git remote is needed (requires user input) or if a scan reveals critical security blockers. **"Already onboarded" NEVER means "nothing to do" — it means "re-scan and refresh."** Do NOT pause to ask permission for the archive/regenerate steps; re-running is expected and safe.
+**Level 3 (Full Auto)**: Run all steps without pausing. Only stop if git remote is needed (requires user input) or if a scan reveals critical security blockers. "Already onboarded" means "re-scan and refresh", not "nothing to do". Don't pause for permission on the archive/regenerate steps; re-running is expected and safe.
 
 **Level 1-2**: Pause after each major step (init, scan, CLAUDE.md) for user review before continuing.
 
 $ARGUMENTS
-
-## Auto-Clear
-
-All work is committed to project files. Execute `/clear` to free the context window for the next command.

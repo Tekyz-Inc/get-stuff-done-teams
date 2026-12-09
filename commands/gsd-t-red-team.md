@@ -76,7 +76,7 @@ rules, the suite result, the chosen categories with their reasons, the run comma
 >    "Source:" quote really supports the decision. Claude's own plans, logs and memory are not sources.
 >    A behavior with no source is a HIGH bug; proof is the places you searched.
 >
-> **Report** (under 400 words)
+> **Report** (short: one entry per bug, one line per category and per model check)
 > - **Verdict:** `FAIL` (any CRITICAL or HIGH) or `GRUDGING-PASS` (nothing found).
 > - Per bug: `BUG-n`, severity CRITICAL/HIGH/MEDIUM/LOW, reproduction, expected, actual, proof.
 > - Per category: what was tried, one line.

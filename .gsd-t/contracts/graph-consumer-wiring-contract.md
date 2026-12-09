@@ -74,15 +74,11 @@ This is the M20–M21 lesson encoded as a hard invariant: the prior graph system
 
 **This invariant is enforced by `bin/gsd-t-graph-anti-grep-lint.cjs`** which scans every wired command file and workflow file for a `try graph-query → catch/else → structural grep` fallback pattern and exits non-zero on any violation. See §Anti-Grep Lint below.
 
-**Exceptions (both are ANNOUNCED, not silent):**
+**Exceptions (announced, not silent — Exception 1 is withdrawn):**
 
-### Exception 1 — `/scan` announced-fallback carve-out (`[RULE] scan-announced-fallback-not-structural-grep`)
+### Exception 1 — withdrawn 2026-12-08 (`/scan` no longer falls back)
 
-`/scan`'s grep-mode fallback on `graph-unavailable` (d6-scan-wiring) is EXEMPT from the FAIL-LOUD rule.
-
-**Reason:** scan's deep-finders read every file for in-file LOGIC defects anyway (finding logic bugs requires reading the file; a relationship graph holds no logic content). When the graph is unavailable, scan announces the fallback ("graph unavailable — running in grep-mode"), continues its enumerate-and-deep-read pipeline, and surfaces its findings. This is an announced, non-silent, logic-read continuation — NOT a silent structural-grep substitution that hides a broken graph.
-
-The lint exempts d6 scan files per this clause. A d6 file that does an UNANNOUNCED silent grep-fallback is NOT exempt — the carve-out is specifically for the announced grep-mode continuation.
+`/scan` used to continue in announced grep-mode when the graph was unavailable (`[RULE] scan-announced-fallback-not-structural-grep`). That carve-out is withdrawn: a missing index is built once, and a graph that is still unavailable halts the scan with `status: "failed"`, `reason: "graph-unavailable"` before any finder runs (`[RULE] broken-graph-halts-never-greps`). `graphMode: "disabled"` (the no-graph baseline, chosen explicitly) is unchanged.
 
 ### Exception 2 — `/verify` and `/integrate` announced-degradation (`[RULE] verify-integrate-graph-additive-announced-not-hard-fail`)
 

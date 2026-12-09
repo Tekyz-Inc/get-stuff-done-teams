@@ -5,25 +5,8 @@
 ## Status: READY
 ## Date: {YYYY-MM-DD HH:MM TZ}
 
-## Current Milestone
-None — ready for next milestone
-
-## Completed Milestones
-| Milestone | Version | Completed | Tag |
-|-----------|---------|-----------|-----|
-<!-- M59: "Completed" cell format is `YYYY-MM-DD HH:MM TZ` for entries written ≥ v3.29.10; older rows may be `YYYY-MM-DD`. Readers MUST accept both. -->
-
-
-## Domains
-| Domain | Status | Tasks | Completed |
-|--------|--------|-------|-----------|
-(populated during partition phase)
-
 ## Contracts
-(populated during partition phase)
-
-## Integration Checkpoints
-(populated during plan phase)
+(listed as contracts are written to `.gsd-t/contracts/`)
 
 ## Blockers
 <!--

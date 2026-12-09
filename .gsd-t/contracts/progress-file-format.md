@@ -9,6 +9,9 @@ gsd-t-partition, gsd-t-plan, gsd-t-execute, gsd-t-integrate, gsd-t-verify, gsd-t
 ## File Location
 `.gsd-t/progress.md`
 
+## v6 note (2026-12-08)
+`gsd-t init` no longer creates `.gsd-t/domains/` or the Current Milestone, Completed Milestones, Domains and Integration Checkpoints sections: the pipeline that filled them was removed in v6 and nothing in v6 reads them. A new project's `progress.md` holds the header block, Contracts, Blockers, Decision Log and Session Log. The milestone and domain sections below describe files written by v5 and earlier; existing projects keep theirs.
+
 ## Required Sections
 
 ### Header Block
