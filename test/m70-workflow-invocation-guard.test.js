@@ -30,7 +30,7 @@ for (const c of WORKFLOW_COMMANDS) {
     assert.match(head, /`Workflow` tool|Workflow tool/, `gsd-t-${c}.md must name the Workflow tool near the top`);
     assert.match(
       head,
-      /do not hand-drive|do NOT .*hand-driv|Don't run the scan by hand/i,
+      /do not hand-drive|do NOT .*hand-driv|Don't run the (scan|stages) by hand/i,
       `gsd-t-${c}.md guard must forbid hand-driving and direct to the Workflow tool`
     );
   });

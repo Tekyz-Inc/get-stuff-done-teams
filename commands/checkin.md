@@ -11,7 +11,7 @@ Automatically stage, commit, and push all updated files to GitHub with automatic
 1. Run `git status` to see what files have changed
 2. If there are no changes, inform the user and stop
 3. Run `git diff` to review the changes
-4. Run the **Pre-Commit Gate** checklist from CLAUDE.md — update any docs before proceeding
+4. Apply the Commits rules in `~/.claude/CLAUDE.md` and any pre-commit checklist in the project's own `CLAUDE.md` — update the affected docs, tests and contracts before proceeding
 
 ### Version Bump (Automatic)
 
@@ -19,13 +19,13 @@ Automatically stage, commit, and push all updated files to GitHub with automatic
    - **patch** (default): Bug fixes, doc updates, refactors, minor improvements, cleanup
    - **minor**: New features, new commands, new capabilities
    - **major**: Breaking changes, major rework, incompatible API changes
-6. Read the current version from `package.json`
+6. Read the current version from the project's version file: the one its `CLAUDE.md` names, else `package.json`, `pyproject.toml`, `Cargo.toml` or (browser extensions) `manifest.json`
 7. Bump the version according to the determined type:
    - **patch**: increment patch by 1 (e.g., `2.24.10` → `2.24.11`)
    - **minor**: increment minor, reset patch to **10** (e.g., `2.24.11` → `2.25.10`)
    - **major**: increment major, reset minor to 0, reset patch to **10** (e.g., `2.24.11` → `3.0.10`)
    - **Patch numbers are always 2 digits (≥10).** After any minor/major reset, start at 10, never 0 or 1.
-8. Update the version in `package.json`
+8. Update the version in that same file
 9. If `.gsd-t/progress.md` exists, check for a `## Version` line and update it (or add one after the `## Date` line)
 
 ### Release Notes
@@ -37,7 +37,7 @@ Automatically stage, commit, and push all updated files to GitHub with automatic
 
 ### Commit and Push
 
-11. Stage all changes (including the version bump and changelog) with `git add -A`
+11. Stage the changes that belong to this work, by path (`git add <paths>`), including the version bump and changelog. Leave out logs, runtime files and anything unrelated that `git status` shows; if the project's `CLAUDE.md` forbids `git add -A`, that rule already says so
 12. Create a commit with a descriptive message summarizing the changes. Include `(vX.Y.Z)` at the end of the first line. Example: `fix: resolve branch guard edge case (v2.3.11)`
 13. Push to origin with `git push`
 13b. Run `gsd-t worktrees release-check`. It pushes every other local branch with commits not on the remote, and exits 1 on a failed push or on an integration branch (one other branches merge into) ahead of `main` with no recorded reason. Exit 1 → HALT and show its output; to keep such a branch off `main` on purpose, the user records why with `gsd-t worktrees set <branch> --reason "…"`.

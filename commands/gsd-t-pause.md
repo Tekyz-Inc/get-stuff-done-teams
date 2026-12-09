@@ -68,9 +68,9 @@ Next action:    {next action summary}
 To resume: /gsd-t-resume
 ```
 
-## Step 5: Do NOT Stop Work (unless user asked to pause all work)
+## Step 5: After saving
 
-This command only saves position. If the user invoked /pause mid-task intending to stop:
+This command only saves position. If the user invoked /gsd-t-pause mid-task intending to stop:
 - They will close the session themselves
 - Do not auto-continue executing tasks after creating the file
 

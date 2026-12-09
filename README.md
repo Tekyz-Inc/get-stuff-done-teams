@@ -59,7 +59,7 @@ npx @tekyzinc/gsd-t update       # latest release from npm, then global commands
 | `/gsd-t-version-update-all` | Update GSD-T globally and in every registered project |
 | `/cpua` | Commit, publish, update all — with landed-version checks |
 | `/checkin` | Stage, commit and push changes, with a version bump |
-| `/branch` | Create a new branch |
+| `/branch` | Create a new branch in its own worktree (`gsd-t pick-worktree`) |
 | `/global-change` | Apply one change across every registered GSD-T project |
 | `/concise` | Rewrite the last reply short |
 | `/Claude-md` | Reload CLAUDE.md directives |

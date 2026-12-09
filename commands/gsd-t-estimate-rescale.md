@@ -61,4 +61,4 @@ Sheet URL · project type · rows re-sized · Low hours before → after · the 
 
 ## ▶ Next Up
 
-Standalone command — no auto-successor.
+Nothing follows this command automatically.

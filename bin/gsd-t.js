@@ -56,15 +56,33 @@ const PKG_TEMPLATES = path.join(PKG_ROOT, "templates");
 const PKG_VERSION = require(path.join(PKG_ROOT, "package.json")).version;
 const CHANGELOG_URL = "https://github.com/Tekyz-Inc/get-stuff-done-teams/blob/main/CHANGELOG.md";
 
-// Destructive Action Guard — injected into project CLAUDE.md files by doUpdateAll
+// Destructive Action Guard — injected into project CLAUDE.md files by doUpdateAll.
+// The wording follows the global guard: with questions off the action is skipped and listed
+// for the user. The pre-2026-12-09 wording ("STOP and ask … at ALL autonomy levels") contradicted
+// that; migrateGuardWording() rewrites those two lines, and only when they match exactly.
+const GUARD_OLD_LINES = [
+  "**NEVER perform destructive or structural changes without explicit user approval.** This applies at ALL autonomy levels.",
+  "Before any of these actions, STOP and ask the user:",
+];
+const GUARD_NEW_LINES = [
+  "**Don't make destructive or structural changes without the user's explicit approval.** The global guard in `~/.claude/CLAUDE.md` applies; this list names the cases.",
+  "Before any of these actions, stop and ask the user (questions off: skip the action and put it under Left for you):",
+];
+function migrateGuardWording(content) {
+  let out = content;
+  for (let i = 0; i < GUARD_OLD_LINES.length; i++) {
+    if (out.split(GUARD_OLD_LINES[i]).length === 2) out = out.replace(GUARD_OLD_LINES[i], () => GUARD_NEW_LINES[i]);
+  }
+  return out;
+}
 const GUARD_SECTION = [
   "",
   "",
   "# Destructive Action Guard (MANDATORY)",
   "",
-  "**NEVER perform destructive or structural changes without explicit user approval.** This applies at ALL autonomy levels.",
+  GUARD_NEW_LINES[0],
   "",
-  "Before any of these actions, STOP and ask the user:",
+  GUARD_NEW_LINES[1],
   "- DROP TABLE, DROP COLUMN, DROP INDEX, TRUNCATE, DELETE without WHERE",
   "- Renaming or removing database tables or columns",
   "- Schema migrations that lose data or break existing queries",
@@ -151,8 +169,19 @@ function validateProjectName(name) {
   return /^[a-zA-Z0-9][a-zA-Z0-9._\- ]{0,100}$/.test(name);
 }
 
+// Local wall-clock stamp, `YYYY-MM-DD HH:MM TZ` — the format progress.md asks for. A UTC date
+// put tomorrow's date on a project initialized in the evening.
+function localStamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, "0");
+  const tz = (new Intl.DateTimeFormat("en-US", { timeZoneName: "short" }).formatToParts(d).find((x) => x.type === "timeZoneName") || {}).value || "";
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}${tz ? " " + tz : ""}`;
+}
+
 function applyTokens(content, projectName, date) {
-  return content.replace(/\{Project Name\}/g, projectName).replace(/\{Date\}/g, date);
+  return content
+    .replace(/\{Project Name\}/g, projectName)
+    .replace(/\{YYYY-MM-DD HH:MM TZ\}/g, localStamp())
+    .replace(/\{Date\}/g, date);
 }
 
 function normalizeEol(str) {
@@ -1662,7 +1691,7 @@ async function doInit(projectName) {
   log("");
 
   const projectDir = process.cwd();
-  const today = new Date().toISOString().split("T")[0];
+  const today = localStamp().slice(0, 10); // local date, not UTC
 
   initClaudeMd(projectDir, projectName, today);
   initDocs(projectDir, projectName, today);
@@ -1859,7 +1888,14 @@ function removeVersionFile() {
 
 function updateProjectClaudeMd(claudeMd, projectName) {
   const content = fs.readFileSync(claudeMd, "utf8");
-  if (content.includes("Destructive Action Guard")) return false;
+  if (content.includes("Destructive Action Guard")) {
+    const migrated = migrateGuardWording(content);
+    if (migrated === content) return false;
+    if (isSymlink(claudeMd)) throw new Error(`Refusing to write ${claudeMd} — it is a symlink`);
+    fs.writeFileSync(claudeMd, migrated);
+    success(`${projectName} — Destructive Action Guard wording updated (questions-off rule)`);
+    return true;
+  }
 
   const newContent = insertGuardSection(content);
   if (isSymlink(claudeMd)) throw new Error(`Refusing to write ${claudeMd} — it is a symlink`);
@@ -1884,7 +1920,7 @@ function createProjectChangelog(projectDir, projectName) {
   const changelogPath = path.join(projectDir, "CHANGELOG.md");
   if (isSymlink(changelogPath)) throw new Error(`Refusing to write ${changelogPath} — it is a symlink`);
   try {
-    const today = new Date().toISOString().split("T")[0];
+    const today = localStamp().slice(0, 10); // local date, not UTC
     const changelogContent = [
       "# Changelog",
       "",
@@ -3289,6 +3325,8 @@ module.exports = {
   showInitTree,
   writeTemplateFile,
   insertGuardSection,
+  migrateGuardWording,
+  localStamp,
   removeInstalledCommands,
   removeVersionFile,
   checkDoctorClaudeMd,

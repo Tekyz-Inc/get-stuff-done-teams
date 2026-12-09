@@ -14,6 +14,6 @@ gsd-t update
 
 Show the user what version was installed, how many projects were updated, and confirm success.
 
-If the update fails (e.g., permissions issue), suggest running with `sudo` on macOS/Linux or using an Administrator terminal on Windows.
+If the update fails, show the error and stop. A permissions error means the global npm folder is not writable by this user: report that; don't rerun with `sudo`, which leaves root-owned files behind.
 
 $ARGUMENTS

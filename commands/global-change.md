@@ -130,9 +130,7 @@ Dry run results:
   [status] [project-name] — [description]
 ```
 
-**Level 3 (Full Auto)**: If ALL projects show clean matches (no warnings), auto-proceed to Step 4 without asking. If ANY project shows a warning (no match, multiple matches), pause and ask.
-
-**Level 1-2**: Always pause and ask for confirmation.
+If every project shows a clean match (no warnings), go on to Step 4. If any project shows a warning (no match, multiple matches), leave that project unchanged: ask about it when questions are on, otherwise apply the change to the clean projects and list the skipped ones under Left for you.
 
 ## Step 4: Execute Changes
 
@@ -166,7 +164,7 @@ For each project that passed the dry run:
 
 ### Error Handling
 - On failure, record: `FAILED: {error message}`
-- Never abort the entire run because one project failed — continue to the next
+- One project's failure does not stop the others (they are independent): record it, continue, and name every failed project in the report. The run counts as failed if any project failed
 
 ## Step 5: Report Results
 

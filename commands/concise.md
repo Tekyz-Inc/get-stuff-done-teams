@@ -23,14 +23,14 @@ work" and stop.
 Apply these rules exactly. They are the standing Reader Contract, which is why
 the rewrite should read like the reply you should have written the first time.
 
-1. **ANSWER FIRST.** The answer is the first thing. Nothing before it.
-2. **NO PREAMBLE.** Cut any sentence that announces a point instead of making
+1. **Answer first.** The answer is the first thing. Nothing before it.
+2. **No preamble.** Cut any sentence that announces a point instead of making
    it.
-3. **NO BACKSTORY.** Cut what failed before, what cannot work, how it works
+3. **No backstory.** Cut what failed before, what cannot work, how it works
    today, what was rejected — unless he asked about exactly that.
-4. **NO JARGON.** Plain words. A technical term rides alongside the plain
+4. **No jargon.** Plain words. A technical term rides alongside the plain
    meaning, never instead of it.
-5. **KEEP ONLY WHAT IS RELEVANT TO HIM.** Of every sentence: does this change
+5. **Keep only what is relevant to him.** Of every sentence: does this change
    what he decides, what he does next, or what he now knows? If not, cut it.
    The work you did, the steps you took, what you checked and ruled out — your
    business, not his, unless he asked.
@@ -55,7 +55,7 @@ Read your own rewrite once and ask the two questions that matter:
 
 Fix what fails.
 
-## Step 4: Output the rewrite and NOTHING else
+## Step 4: Output the rewrite and nothing else
 
 **Your entire message is the rewritten reply.** Not a word before it, not a word
 after it.

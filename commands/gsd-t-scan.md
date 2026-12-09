@@ -4,26 +4,23 @@ You are the lead agent. Your job is to invoke the packaged scan Workflow: resolv
 
 ## What the Workflow does (background, not steps for you)
 
-A single deterministic, **volume-scaled**, **graph-augmented** Workflow:
-
-**Graph-wiring (M94 — additive, current scan architecture kept intact):** A `Graph-Wiring` phase runs after the volume probe. When the dependency graph index is live (`gsd-t graph status` returns ok), the Workflow queries the D5 CLI for the pre-computed structural slice (dead-code candidates, dangling references, tightly-coupled file clusters) and **INJECTS** it ADDITIVELY into each deep-finder agent's context. The finders then reason over accurate, deterministic structure rather than LLM-reconstructing relationships from file reads. The `graphMode` arg controls this:
-- `"wired"` (default) — build index if absent, query structural slice, inject into finders. `graphWiring.mode: "wired"` in the result.
-- `"disabled"` — skip all graph calls (the no-graph baseline for AC-4 INSIGHT-delta comparison). `graphWiring.mode: "disabled"` in the result. Zero graph queries fired in this path.
-- Index missing → the Workflow builds it (`gsd-t graph index`) and carries on. Graph still unavailable after that (broken, or the build failed) → the scan halts before any finder runs: `status: "failed"`, `reason: "graph-unavailable"`. There is no grep fallback.
-
-The current scan architecture (enumerate + per-file deep-finders) is **KEPT FULLY INTACT** — graph wiring is additive.
-
-
+One deterministic Workflow, sized to the codebase and fed by the code graph:
 
 ```
-preflight → volume-probe → pipeline(per-slice deep finder → single verify) → synthesis → document → render
+preflight → volume-probe → graph-wiring → pipeline(per-slice deep finder → single verify) → synthesis → consolidation → document → render
 ```
 
-**Why volume-scaled (M66):** the legacy scan hard-coded exactly 5 teammates (one per dimension) with zero volume scaling — a 5-file repo and a 1,809-file repo both got 5 agents, so a single `quality` agent sampled the top ~5 issues across the whole codebase and stopped. The volume-probe stage now measures the codebase (files, routes, ORM tables, components, top-level dirs) and carves it into **narrow slices** — one deep-finder agent per area, scaling from 1-3 slices on a tiny repo to 15-40 on a large one. Each finder OWNS its slice and is mandated to *enumerate, not sample*. A single verify pass confirms each finding against the real code and drops false positives. Synthesis dedups/merges/re-ranks into `techdebt.md` (items **grouped by type within each severity** — Security/Vulnerability, Dead Code, Duplication, etc.) and continues TD numbering from the archived prior register. A **Consolidation** phase (graph-assisted, on the session's model) then appends a **🧩 Consolidation Opportunities** section at the END of the register: high-confidence clusters of TDs that share a root and should be fixed as ONE workstream (duplicate-function families, batch dead-code deletions, a guard missing across N sites), each a candidate for a single consolidation milestone.
+- **Volume probe.** Measures the codebase (files, routes, ORM tables, components, top-level dirs) and carves it into narrow slices, one deep-finder agent per area: 1-3 slices on a tiny repo, 15-40 on a large one. Each finder owns its slice and enumerates rather than samples.
+- **Graph wiring.** The `graphMode` arg controls it:
+  - `"wired"` (default) — build the index if absent, query the structural slice (dead-code candidates, dangling references, tightly-coupled file clusters) and add it to each finder's context, so finders reason over exact structure instead of reconstructing it from file reads. `graphWiring.mode: "wired"` in the result.
+  - `"disabled"` — skip all graph calls (the no-graph baseline for comparison). `graphWiring.mode: "disabled"` in the result.
+  - Index missing → the Workflow builds it (`gsd-t graph index`) and carries on. Graph still unavailable after that (broken, or the build failed) → the scan halts before any finder runs: `status: "failed"`, `reason: "graph-unavailable"`. There is no grep fallback.
+- **Verify.** A single pass confirms each finding against the real code and drops false positives.
+- **Synthesis.** Dedups, merges and re-ranks into `techdebt.md`, items grouped by type within each severity (Security/Vulnerability, Dead Code, Duplication, and so on), continuing TD numbering from the archived prior register.
+- **Consolidation** (graph-assisted, on the session's model). Appends a **🧩 Consolidation Opportunities** section at the end of the register: high-confidence clusters of TDs that share a root and should be fixed as one workstream (duplicate-function families, batch dead-code deletions, a guard missing across N sites).
+- **Document.** One agent per document writes the living-document set — `docs/architecture.md`, `docs/workflows.md`, `docs/infrastructure.md`, `docs/requirements.md`, `README.md` (all merged, not overwritten) — plus the five `.gsd-t/scan/*.md` dimension files (`architecture`, `security`, `quality`, `business-rules`, `contract-drift`). The `bin/scan-*.js` renderers (schema extraction, diagrams, HTML report) run last.
 
-**Deep document stage (M67):** after the register lands, a `document` phase fans out **one agent per document**, each drawing on the same slices + verified findings, to deterministically produce the full living-document set — `docs/architecture.md` (component map per feature-domain slice), `docs/workflows.md` (a user journey per slice), `docs/infrastructure.md`, `docs/requirements.md`, `README.md` (all merge-not-overwrite) — plus the five `.gsd-t/scan/*.md` dimension files (`architecture`, `security`, `quality`, `business-rules`, `contract-drift`) in the renderer's parsed formats. This replaces M66's non-deterministic "lead-agent follow-on" so the documents are as thorough as the register. The deterministic `bin/scan-*.js` renderers (schema extraction, diagrams, HTML report) run last, reading the deep `.gsd-t/scan/architecture.md`.
-
-Each stage is a schema-validated `agent()` call (or deterministic CLI). Finders and verifiers run concurrently up to the Workflow runtime's concurrency cap. Slice DEPTH scales with `budget.total` when a per-turn token target is set.
+Each stage is a schema-validated `agent()` call or a deterministic CLI. Finders and verifiers run concurrently up to the Workflow runtime's concurrency cap. Slice depth scales with `budget.total` when a per-turn token target is set.
 
 ## Step 1: Read existing context
 
@@ -37,7 +34,7 @@ First resolve the ABSOLUTE path to the workflow script (the workflow ships insid
 gsd-t workflow-path scan
 ```
 
-It prints the absolute path (exit 0). Use that exact string as `scriptPath`. If `gsd-t` is not on PATH, fall back to `npx @tekyzinc/gsd-t workflow-path scan`, or derive it from the package: `node -e "const p=require('child_process').execSync('npm root -g').toString().trim(); console.log(p+'/@tekyzinc/gsd-t/templates/workflows/gsd-t-scan.workflow.js')"`. Do NOT fall back to a relative path or a hand-driven scan — that produces an incomplete result (the original bug). Then call the `Workflow` tool with:
+It prints the absolute path (exit 0). Use that exact string as `scriptPath`. If `gsd-t` is not on PATH, derive it from the installed package: `node -e "const p=require('child_process').execSync('npm root -g').toString().trim(); console.log(p+'/@tekyzinc/gsd-t/templates/workflows/gsd-t-scan.workflow.js')"`. If that file does not exist, stop and report it. Don't use a relative path or run the scan by hand: both produce an incomplete result. Then call the `Workflow` tool with:
 
 ```js
 {
@@ -60,12 +57,12 @@ The Workflow returns:
 
 ```js
 {
-  status: "complete" | "failed",
+  status: "complete" | "nothing-to-scan" | "failed",
   slices: 24,                       // how many slices the probe derived
   findings: 117,                    // verified findings after the verify pass
   counts: { critical, high, medium, low, total },
   registerPath: ".gsd-t/techdebt.md",
-  archivePath: ".gsd-t/techdebt_YYYY-MM-DD.md" | null,
+  archivePath: ".gsd-t/scan/archive" | null,   // prior outputs moved there as <name>-YYYYMMDD-HHMM.md
   htmlReport: "<path>" | null,
   probeTotals: { files, routes, tables, components, ... },
   // M94-D6: graph wiring status — [RULE] scan-injects-structural-slice
@@ -89,11 +86,11 @@ Present a summary: headline volume totals, findings by severity, the top critica
 
 The scan Workflow updates ALL of these deterministically (no manual follow-on):
 
-- `.gsd-t/techdebt.md` — fresh register (synthesis; **the prior register + all prior dimension files are archived with a datetime stamp to `.gsd-t/scan/archive/<name>-YYYYMMDD-HHMM.md`** so you can diff new-vs-prior — #47)
+- `.gsd-t/techdebt.md` — fresh register (synthesis; **the prior register + all prior dimension files are archived with a datetime stamp to `.gsd-t/scan/archive/<name>-YYYYMMDD-HHMM.md`** so you can diff new-vs-prior)
 - `.gsd-t/techdebt_in_plain_english.md` — non-technical companion to the register: every TD item in layman's terms, why it matters, and a real-world analogy (document phase)
 - `.gsd-t/scan/{architecture,security,quality,business-rules,contract-drift}.md` — dimension analysis files (document phase)
 - `docs/architecture.md`, `docs/workflows.md`, `docs/infrastructure.md`, `docs/requirements.md`, `README.md` — living docs, **merged not overwritten** (document phase). These keep their fixed names (GSD-T reads them by hardcoded path).
-- **`share/` — team-shareable, repo-name-labeled COPIES (#47):** the LAST scan step copies the living docs + scan reports into `share/` with the project's repo name suffixed (`share/architecture-<repo>.md`, `share/techdebt-<repo>.md`, …). Originals untouched. This solves "which file is for which project?" when sharing across repos — your team reads from `share/`. Regenerated each scan.
+- **`share/` — team-shareable, repo-name-labeled copies:** the last scan step copies the living docs + scan reports into `share/` with the project's repo name suffixed (`share/architecture-<repo>.md`, `share/techdebt-<repo>.md`, …). Originals untouched. This solves "which file is for which project?" when sharing across repos — your team reads from `share/`. Regenerated each scan.
 
 The scan does not commit — its documents stay uncommitted for the user to review and commit with everything else. The lead agent should still add a `.gsd-t/progress.md` Decision Log entry with the scan summary stats.
 

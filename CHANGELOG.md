@@ -2,6 +2,26 @@
 
 All notable changes to GSD-T are documented here. Updated with each release.
 
+## [6.9.10] - 2026-12-09
+
+### Changed — rules and commands tuned for Fable 5.2; scan, debug and init fixes
+
+Eleven prompt audits run from different projects found the same problems in the files GSD-T ships: commands citing rules that no longer exist, shouted wording newer models over-apply, commands that contradict the global rules, and init creating things v6 no longer uses. This release fixes them at the source, so every project gets the fix on update.
+
+- **Scan**: an unavailable graph halts the scan (no grep fallback); a missing index is built first. Two bugs found by running the scan in the Workflow sandbox are fixed: a relay agent's sentence after `graph-absent` made the classifier say BROKEN, and a graph query ran in the session folder and fed another project's dead-code candidates to the finders. Every graph command now carries its own `cd`. No step pins `opus`; the strongest steps inherit the session model.
+- **Debug workflow**: its fix cycle never named the project folder, so run from another folder it looked for the failing file in the wrong repo. The cycle prompt now names the folder, and every CLI command carries its own `cd`.
+- **Init**: no `.gsd-t/domains/`, `token-log.md`, `qa-issues.md`, milestone or domain sections, Autonomy Level section or Quality North Star step. `progress.md` gets a real local timestamp (it shipped the literal `{YYYY-MM-DD HH:MM TZ}` and a UTC date).
+- **Destructive Action Guard in project files**: the injected text now follows the global rule (questions off: skip the action and list it). `gsd-t update` rewrites the two old lines in existing project `CLAUDE.md` files, only where they match exactly.
+- **Global rules** (`templates/CLAUDE-global.md`): a one-line update every few tool calls during long runs; official documentation first for APIs, versions and pricing (`/last30days` first for current practice); a worktree branch whose recorded target is the Expected branch may be committed on; an empty Decisions made or Left for you section holds `- None.`
+- **`/branch`** creates the branch in its own worktree with `gsd-t pick-worktree`.
+- **`/cpua`**: a wrong global install after publish halts (the remove-and-reinstall block broke the delete rule); the version bump no longer waits on a question.
+- **`/checkin`**: reads the version from the project's own version file; stages by path.
+- **`/gsd-t-init-scan-setup`**: said once at normal volume; rules the user wrote in `CLAUDE.md` carry over word for word when it is regenerated; the default branch is read from the remote, with no `master` retry.
+- Stale references corrected across commands: Pre-Commit Gate, Prime Rule, § Versioning, `@tekyz/gsd-t`, step numbers, memory names, Auto-Clear sections, milestone tags, the 400-word red-team cap, `sudo` advice, the pinned co-author model.
+- `/gsd-t-red-team` waits for the agent's completion notice; `/gsd-t-architect` puts its build question under Left for you when questions are off; `/gsd-t-tidy-directives` also removes autonomy levels and pointers to global sections that no longer exist.
+
+Behaviour changes: `/branch` no longer switches the current checkout; `gsd-t update` edits the guard wording in project `CLAUDE.md` files.
+
 ## [6.8.10] - 2026-11-28
 
 ### Changed — GitHub publishes to npm; three hooks retired; three hooks fixed

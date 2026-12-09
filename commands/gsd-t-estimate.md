@@ -6,7 +6,7 @@ You are turning a **structured work document** into a **Tekyz client estimate** 
 
 **THE SHEET IS WRITTEN BY A TOOL, NOT BY HAND.** `gsd-t estimate-sheet` (`bin/gsd-t-estimate-sheet.cjs`, project-local `bin/` first, else the global `gsd-t`) reads the sheet, validates a JSON plan, writes all three tabs with the exact formulas and styling, and audits by reading back — halting on any violation. **You never PUT a cell or send a batchUpdate yourself.** Your output is the plan (judgment only: sizes, team FTE, tech-stack lines); the tool computes everything derived. Spec: `~/.claude/templates/estimate-sheet-spec.md` (bundled: `templates/estimate-sheet-spec.md`) — §6 shows the plan shape (`gsd-t estimate-sheet plan-schema` prints it). Procedure background: `~/.claude/playbooks/tekyz-estimation-and-prd-playbook.md` (else `templates/playbooks/`).
 
-> **Client-billed work, not GSD-T build work.** This produces a paid client estimate — the "no cost estimates" rule (`feedback_no_human_hour_estimates`) governs GSD-T's OWN Max-funded build work, NOT client deliverables. Dollar figures here are correct and expected.
+> **Client-billed work, not GSD-T build work.** This produces a paid client estimate — the "No estimates unless asked" rule in `~/.claude/CLAUDE.md` governs GSD-T's OWN Max-funded build work, NOT client deliverables. Dollar figures here are correct and expected.
 
 ## Human-in-the-Loop (MANDATORY — this command is SUPERVISED, not auto)
 
@@ -132,7 +132,7 @@ gcloud iam service-accounts describe "$SA" --project=$PROJECT >/dev/null 2>&1 ||
 
 ## Step 8: Estimate Red Team (adversarial) — JUDGMENT · PAUSE · YOU ARE THE ARBITER
 
-An independent adversarial pass that challenges the estimate before it reaches the client. **Its job is to protect Tekyz from a money-losing under-estimate AND to keep the estimate competitive** (paired realism, per `feedback_red_team_realism_gate` — don't pad every item to XXL).
+An independent adversarial pass that challenges the estimate before it reaches the client. **Its job is to protect Tekyz from a money-losing under-estimate AND to keep the estimate competitive** (paired realism — don't pad every item to XXL).
 
 **What it attacks:**
 - **Under-sized items** — "this 'S' implies a DB migration + backfill → really M; +2 days."
@@ -169,4 +169,4 @@ Report: input type + scope + item count; the active config values (rate / MF lis
 
 ## ▶ Next Up
 
-Standalone command — no auto-successor. After delivering, the user shares the sheet with the client (and writes a PRD separately if one is wanted).
+After delivering, the user shares the sheet with the client (and writes a PRD separately if one is wanted).

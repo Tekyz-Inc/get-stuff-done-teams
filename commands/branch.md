@@ -4,12 +4,10 @@ argument-hint: <branch-name>
 
 # Create a New Branch
 
-Create and switch to a new branch.
+Create a branch in its own worktree (a separate checkout of the repo), per the Worktrees rule in `~/.claude/CLAUDE.md`.
 
 ## Instructions
 
-1. Ask the user for the branch name if not provided as an argument: $ARGUMENTS
-2. Run `git status` to check for uncommitted changes - warn if any exist
-3. Run `git fetch origin` to ensure we have latest remote state
-4. Create and switch to the new branch from main: `git checkout -b <branch-name> origin/main`
-5. Confirm the new branch was created and is now active
+1. Take the branch name from the arguments: $ARGUMENTS. If none was given, a name is needed before anything else.
+2. Run `gsd-t pick-worktree --name <branch-name> --purpose "<what the branch is for>"`. It enters an existing free worktree for that branch, or creates and provisions a new one under `~/Worktrees/<project>/<branch-name>/`. Add `--target <branch>` when the work merges somewhere other than `main`.
+3. Report the worktree path it prints and do the work there. Uncommitted changes in the current checkout stay where they are.

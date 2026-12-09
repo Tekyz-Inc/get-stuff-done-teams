@@ -67,9 +67,12 @@ function _coerceCliResult(x) {
 
 async function runCli(projectDir, subcmd, argv, localBin, label, parseJson = true, phaseName) {
   const argStr = (argv || []).map((a) => `'${String(a).replace(/'/g, "'\\''")}'`).join(" ");
+  // The command carries its own cd: "Use cwd …" was advice a relay agent could skip, and the scan
+  // once queried the session folder's graph instead of the project's (2026-12-08).
+  const cd = `cd '${String(projectDir).replace(/'/g, "'\\''")}' && `;
   const prompt = [
     `Run a GSD-T CLI command for the project at \`${projectDir}\` and report the result. Steps:`,
-    `1. If \`${projectDir}/bin/${localBin}\` exists, run: \`node ${projectDir}/bin/${localBin} ${argStr}\` (set via="local"). Otherwise run: \`gsd-t ${subcmd} ${argStr}\` (set via="global"). Use cwd \`${projectDir}\`.`,
+    `1. If \`${projectDir}/bin/${localBin}\` exists, run EXACTLY: \`${cd}node bin/${localBin} ${argStr}\` (set via="local"). Otherwise run EXACTLY: \`${cd}gsd-t ${subcmd} ${argStr}\` (set via="global"). Keep the \`cd\` — the command must run inside the project.`,
     `2. Capture exit code (ok = exitCode 0) and stdout/stderr.`,
     parseJson ? `3. Parse stdout as JSON into \`envelope\` (null if not JSON). Return JSON per the schema.` : `3. Put stdout (trimmed, ≤4000 chars) in \`stdout\`. Return JSON per the schema.`,
     `Do NOT do any other work. ONLY run this one command and report.`,
@@ -230,6 +233,9 @@ for (let cycle = 1; cycle <= 2; cycle++) {
   phase(`Cycle ${cycle}`);
   const prompt = [
     `Debug cycle ${cycle} of 2. Symptom: ${symptom}`,
+    // The cycle agent starts in the SESSION's folder, not the project's. Unnamed, it looked for the
+    // failing file in the wrong repo and reported "the code does not exist" (2026-12-09).
+    `The project is at \`${projectDir}\`. Work only there: the paths in the symptom are relative to that folder, and every command you run starts with \`cd '${String(projectDir).replace(/'/g, "'\\''")}' && \`.`,
     _graphSliceLine ? `\n**Graph structural slice (M94-D11 READER — blast-radius/who-calls localization):**\n${_graphSliceLine}\nUse this slice to localize the call chain — do NOT grep for structural relationships.` : "",
     cycle > 1 && lastResult
       ? `\nPREVIOUS CYCLE'S ROOT CAUSE HYPOTHESIS (did not resolve the issue):\n${lastResult.rootCause}\nFiles edited: ${lastResult.filesEdited.join(", ")}\nIf the hypothesis was right, the fix was incomplete. If wrong, formulate a different hypothesis.`

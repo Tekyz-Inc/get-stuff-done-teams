@@ -27,10 +27,11 @@ and later rounds attack only the fix.
   When unsure, include it.
 - List the commands the agent needs to reproduce a bug (how to run one test, how to start the app).
 
-## Step 2: Launch ONE blocking agent
+## Step 2: Launch ONE agent and wait for its report
 
-`Agent({ subagent_type: "general-purpose", prompt: <brief> })` — **no `name`**, so the call blocks
-and its return value is the report. **No `model`**: the reviewer runs on the session's own model, so
+`Agent({ subagent_type: "general-purpose", prompt: <brief> })`. The agent may run in the background:
+wait for its completion notice and take the report from that. The launch message is not the report,
+so don't treat it as an empty return and don't write the verdict yourself. **No `model`**: the reviewer runs on the session's own model, so
 it is never a tier below the model that wrote the change. Pass the diff scope, the requirements and
 rules, the suite result, the chosen categories with their reasons, the run commands, and this protocol:
 

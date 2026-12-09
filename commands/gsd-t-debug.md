@@ -1,13 +1,13 @@
 # GSD-T: Debug — Systematic Debugging with Contract Awareness
 
-> **⛔ Invoke the Workflow tool — do not hand-drive.** Your only job is to resolve the workflow path (`gsd-t workflow-path debug`) and call the `Workflow` tool as the steps below instruct. Do NOT reconstruct the workflow stages in your own reasoning, spawn finder/worker subagents yourself, or fall back to a hand-driven run — that skips the deterministic stages and produces an incomplete result. The prose below describes what the Workflow does internally; it is background, not a to-do list for you.
+> **Invoke the Workflow tool; don't run the stages by hand.** Resolve the path with `gsd-t workflow-path debug` and call `Workflow` as the steps below say. A hand-driven run skips the deterministic stages and gives an incomplete result. The prose below describes what the Workflow does; it is background, not steps for you.
 
 
-You are the lead agent. Debug a failing test or runtime error by invoking the canonical Workflow script at `templates/workflows/gsd-t-debug.workflow.js`.
+You are the lead agent. Debug a failing test or runtime error by invoking the packaged debug Workflow. Its absolute path comes from `gsd-t workflow-path debug`; the script ships inside the installed package, so a relative `templates/workflows/…` path does not resolve from a project.
 
 ## What this command does
 
-Replaces the M40-era debug-orchestrator scaffolding with a deterministic 2-cycle Workflow, per the Debugging rule in `~/.claude/CLAUDE.md` (two failed fix cycles on the same symptom, then HALT):
+A deterministic 2-cycle Workflow, per the Debugging rule in `~/.claude/CLAUDE.md` (two failed fix cycles on the same symptom, then HALT):
 
 ```
 graph localize → Cycle 1 (diagnose → hypothesis → fix → test → report)
@@ -61,7 +61,7 @@ The Workflow runs up to 2 cycles. Cycle 2 receives Cycle 1's failed hypothesis t
 - `blocked-needs-human` → the graph is broken; show the halt message (fix with `gsd-t graph status`).
 - `needs-human` → present root-cause hypothesis + nextStepsIfNotResolved to the user. Do NOT spawn a third cycle; the Debugging rule halts after two.
 
-## Graph-Enhanced Debugging — READER + WRITER Pattern (M94-D11)
+## Graph-Enhanced Debugging — Reader + Writer Pattern
 
 Debug applies the **WRITER pattern** from `graph-consumer-wiring-contract.md`:
 
