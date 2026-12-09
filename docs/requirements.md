@@ -18,7 +18,7 @@ Requirements for the v6 package. Requirements for the cut pipeline (milestone �
 | REQ-I4b | A failed copy or move halts non-zero without "Installation Complete!" and without advancing the installed version; `gsd-t update` halts before touching anything when `npm install -g` fails | `v6-retire-move` |
 | REQ-I4c | One registrar for every GSD-T hook: exactly one entry per script on its intended event, copies on other events removed, SessionStart matcher normalized to `""`, user groups' matchers never changed; GSD-T hooks matched only by the package-installed path (`~/.claude/scripts/…`, `$HOME/.claude/scripts/…`, `…/@tekyzinc/gsd-t/scripts/…`) | `v6-retire-move`, `v6-redteam-fixes` |
 | REQ-I5 | `gsd-t update` refreshes every registered project's `bin/` and moves retired strays to `.gsd-t/retired/<date>/` (adds it to `.gitignore` only if `.gsd-t` working files are already ignored); never downgrades the global install | `update-all-downgrade-halt`, `bin-gsd-t-resilience` |
-| REQ-I6 | `init` scaffolds CLAUDE.md, the four living docs, `.gsd-t/progress.md`, `contracts/`, `domains/`, copies `bin/` tools, registers the project; never overwrites existing files | `filesystem`, `helpers` |
+| REQ-I6 | `init` scaffolds CLAUDE.md, the four living docs, `.gsd-t/progress.md`, `contracts/`, copies `bin/` tools, registers the project; never overwrites existing files | `filesystem`, `helpers` |
 | REQ-I7 | Install self-heal restores missing project tools at session start and halts when it cannot | `m108-install-heal` |
 | REQ-I8 | `uninstall` removes every GSD-T hook and command, keeps project files | `v6-retired-cleanup` |
 | REQ-I9 | Playwright is bootstrapped into a project with UI and no config | `m50-d1-playwright-bootstrap`, `m50-d1-ui-detection` |

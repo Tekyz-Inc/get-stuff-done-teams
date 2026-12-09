@@ -34,8 +34,8 @@ export const meta = {
     { title: "Probe",         detail: "volume probe → per-area slice list", model: "sonnet" },
     { title: "Graph-Wiring",  detail: "M94-D6: build index if absent + query structural slice (dead-code/dangling/cluster) → inject into finders ADDITIVELY; halts on graph-unavailable", model: "haiku" },
     { title: "Deep Scan",     detail: "pipeline: per-slice deep finder (graph-augmented when wired) → single verify" },
-    { title: "Synthesis",     detail: "archive prior + write fresh register (type-grouped within severity) + git", model: "opus" },
-    { title: "Consolidation", detail: "opus + graph-assisted: high-confidence clusters of TDs to fix as one workstream → appended to register", model: "opus" },
+    { title: "Synthesis",     detail: "archive prior + write fresh register (type-grouped within severity) + git" },
+    { title: "Consolidation", detail: "graph-assisted: high-confidence clusters of TDs to fix as one workstream → appended to register" },
     { title: "Document",      detail: "living docs + 5 dimension files (per-doc fan-out)" },
     { title: "Plain-English", detail: "non-technical companion: batched gen + severity-grouped chunked write" },
   ],
@@ -331,12 +331,16 @@ const _GRAPH_CLI_ENVELOPE_SCHEMA = {
     coverage: {                   description: "coverage envelope when the verb returns one" },
   },
 };
+// Every graph command carries its own `cd <project> &&`. "Use cwd …" in the prompt was advice a
+// relay agent could skip: on 2026-12-08 the dead-code query ran in the session's folder and fed
+// another project's 128 candidates into the finders.
+const _cdProject = `cd '${String(projectDir).replace(/'/g, "'\\''")}' && `;
 async function runCli(verb, target, label) {
   const targetArg = target ? ` '${String(target).replace(/'/g, "'\\''")}'` : "";
   const prompt = [
     `Run the GSD-T graph-query CLI for the project at \`${projectDir}\` and report its result. Steps:`,
-    `1. If \`${projectDir}/bin/gsd-t-graph-query-cli.cjs\` exists, run: \`node ${projectDir}/bin/gsd-t-graph-query-cli.cjs ${verb}${targetArg}\` (set via="local"). Otherwise run: \`gsd-t graph query ${verb}${targetArg}\` (set via="global"; \`graph query\` prints the JSON envelope — plain \`gsd-t graph status\` prints text for people, and \`gsd-t graph dead-code\` does not exist). Use cwd \`${projectDir}\`. Do NOT redirect stderr — capture it.`,
-    `2. The command prints ONE JSON envelope to stdout. Parse it. Set ok = (the parsed envelope's "ok" field === true). Copy its "results", "tier", and "coverage" fields through if present.`,
+    `1. If \`${projectDir}/bin/gsd-t-graph-query-cli.cjs\` exists, run EXACTLY: \`${_cdProject}node bin/gsd-t-graph-query-cli.cjs ${verb}${targetArg}\` (set via="local"). Otherwise run EXACTLY: \`${_cdProject}gsd-t graph query ${verb}${targetArg}\` (set via="global"; \`graph query\` prints the JSON envelope — plain \`gsd-t graph status\` prints text for people, and \`gsd-t graph dead-code\` does not exist). Keep the \`cd\` — the command must run inside the project. Do NOT redirect stderr — capture it.`,
+    `2. The command prints ONE JSON envelope to stdout. Parse it. Set ok = (the parsed envelope's "ok" field === true). Copy its "results", "tier", and "coverage" fields through if present. When the envelope's "ok" is false, set "reason" to the envelope's own "reason" value EXACTLY (for example graph-absent) — that one token and nothing else, no explanation.`,
     `3. If the command exits non-zero, prints no JSON, or stdout is not valid JSON: set ok=false and put a short reason in "reason" — "cli-not-found" if the file/binary was missing, else "cli-error", else "non-json-output" — and append the first ~200 chars of stderr.`,
     `Do NOT do any other work. ONLY run this one command and report the structured result.`,
   ].join("\n");
@@ -359,7 +363,7 @@ async function runCli(verb, target, label) {
 async function runCliBuild() {
   const prompt = [
     `Build the GSD-T code-graph index for the project at \`${projectDir}\`, then report. Steps:`,
-    `1. If \`${projectDir}/bin/gsd-t.js\` exists, run: \`node ${projectDir}/bin/gsd-t.js graph index\` (via="local"). Otherwise run: \`gsd-t graph index\` (via="global"). Use cwd \`${projectDir}\`. This may take up to a few minutes on a large repo — wait for it to finish. Do NOT redirect stderr.`,
+    `1. If \`${projectDir}/bin/gsd-t.js\` exists, run EXACTLY: \`${_cdProject}node bin/gsd-t.js graph index\` (via="local"). Otherwise run EXACTLY: \`${_cdProject}gsd-t graph index\` (via="global"). Keep the \`cd\` — the index must be built inside the project. This may take up to a few minutes on a large repo — wait for it to finish. Do NOT redirect stderr.`,
     `2. Set ok=true if the command exits 0 (the index built). Set ok=false with a short reason + first ~200 chars of stderr otherwise.`,
     `Do NOT do any other work. ONLY run this one build command and report the structured result.`,
   ].join("\n");
@@ -416,11 +420,19 @@ async function runSliceBudget(rawSliceList) {
 // once (below); on BROKEN, or when the build fails, it halts and names the state.
 // Routes the reason through the ONE shared classifier via Bash.
 // [RULE] one-availability-classifier [RULE] unknown-reason-fails-closed-to-broken
-async function classifyGraphFailure(reason, detail) {
+// The reason reaches the classifier as its leading token only. The relay agent sometimes
+// returns "graph-absent: <a sentence>" — passed whole, the classifier saw an unknown reason
+// and called an un-indexed project BROKEN, so the index was never built (2026-12-08).
+function reasonToken(reason) {
+  const m = /^[a-z][a-z0-9-]*/i.exec(String(reason || "").trim());
+  return m ? m[0] : "";
+}
+async function classifyGraphFailure(rawReason, detail) {
+  const reason = reasonToken(rawReason);
   const r = await agent(
     [
       `Classify a GSD-T graph-availability failure for the project at \`${projectDir}\`. Steps:`,
-      `1. If \`${projectDir}/bin/gsd-t-graph-availability.cjs\` exists, run: \`node ${projectDir}/bin/gsd-t-graph-availability.cjs classify '${String(reason || "").replace(/'/g, "'\\''")}' '${String(detail || "").replace(/'/g, "'\\''")}'\` (via="local"). Otherwise run: \`gsd-t graph-availability classify '${String(reason || "")}' '${String(detail || "")}'\` (via="global"). cwd \`${projectDir}\`.`,
+      `1. If \`${projectDir}/bin/gsd-t-graph-availability.cjs\` exists, run EXACTLY: \`${_cdProject}node bin/gsd-t-graph-availability.cjs classify '${reason}' '${String(detail || "").replace(/'/g, "'\\''")}'\` (via="local"). Otherwise run EXACTLY: \`${_cdProject}gsd-t graph-availability classify '${reason}' '${String(detail || "").replace(/'/g, "'\\''")}'\` (via="global").`,
       `2. The command prints ONE JSON envelope with a "state" field ("ABSENT" or "BROKEN"). Copy "state" up to the top level of your reply.`,
       `Do NOT do any other work.`,
     ].join("\n"),
@@ -606,7 +618,7 @@ let probeFaults = probePlaceholderFaults(probe);
 if (probeFaults.length) {
   log(`⚠ PROBE DID NOT MEASURE — the answer has the right shape but not the work behind it:`);
   for (const f of probeFaults) log(`   · ${f}`);
-  log(`   retrying on opus with the fault named.`);
+  log(`   retrying on the session's model with the fault named.`);
 
   const retry = await agent(
     [
@@ -619,12 +631,12 @@ if (probeFaults.length) {
       `Count the files. Count the lines. Find the routes, the database tables, the components, and the distinct business areas. Those NUMBERS go in \`totals\`.`,
       `Then carve the codebase into slices by business capability, one slice per real area of the product. A single slice owning the whole tree is not an answer.`,
     ].join("\n"),
-    { label: "volume-probe (retry on opus)", phase: "Probe", schema: PROBE_SCHEMA, model: "opus" }
+    { label: "volume-probe (retry on session model)", phase: "Probe", schema: PROBE_SCHEMA }
   );
 
   const retryFaults = probePlaceholderFaults(retry);
   if (retry && Array.isArray(retry.slices) && retry.slices.length && retryFaults.length === 0) {
-    log(`✓ probe recovered on opus — ${retry.slices.length} slice(s), totals=${JSON.stringify(retry.totals)}`);
+    log(`✓ probe recovered on the session's model — ${retry.slices.length} slice(s), totals=${JSON.stringify(retry.totals)}`);
     probe = retry;
   } else {
     // Both attempts produced a stand-in. Scanning it would read a fraction of the
@@ -915,7 +927,7 @@ function finderPrompt(slice, graphSliceContext) {
 // from any slice) must acquire. Work fans out naturally; the gate alone enforces the
 // cap. The instant any agent finishes, the next queued one starts → always ≈10 in
 // flight while work remains = max throughput at a safe ceiling. (All gated agents are
-// Sonnet; the lone Opus synthesis runs after, ungated.)
+// Sonnet or the session's model; synthesis runs after, ungated.)
 const MAX_CONCURRENT = 10;
 
 // Minimal counting semaphore: acquire() resolves when a permit is free; release()
@@ -1006,8 +1018,8 @@ function sleep(ms) { return new Promise((res) => setTimeout(res, ms)); }
 // 08-05 and 52% on 08-10 across 680 agents.
 //
 // So: stay on Sonnet for cost, tell attempt 2 exactly what went wrong, and send
-// attempt 3 to the model that has never done it. Opus is paid for only by the
-// slices that actually stumble.
+// attempt 3 to the session's model (no pin — it follows whatever the user runs).
+// That model is paid for only by the slices that actually stumble.
 const UNWRAP_HINT = [
   ``,
   `!! YOUR PREVIOUS ATTEMPT WAS REJECTED. The most likely reason, by far:`,
@@ -1040,24 +1052,24 @@ async function runFinder(slice, graphSliceContext) {
       log(`✓ finder slice "${slice.key}" recovered on attempt 2 (sonnet)`);
       return r;
     }
-    log(`⚠ finder slice "${slice.key}" attempt 2 (sonnet) returned no valid output — escalating to opus`);
+    log(`⚠ finder slice "${slice.key}" attempt 2 (sonnet) returned no valid output — escalating to the session's model`);
   } catch (e) {
-    log(`⚠ finder slice "${slice.key}" attempt 2 (sonnet) threw: ${e && e.message} — escalating to opus`);
+    log(`⚠ finder slice "${slice.key}" attempt 2 (sonnet) threw: ${e && e.message} — escalating to the session's model`);
   }
 
-  // Attempt 3 — the model that has never done this. Paid for only by the
+  // Attempt 3 — the session's model (no pin). Paid for only by the
   // slices that actually stumble.
   try {
     const r = await gatedAgent(basePrompt + UNWRAP_HINT, {
-      label: `find:${slice.key} (retry on opus)`, phase: "Deep Scan", schema: FINDER_SCHEMA, model: "opus",
+      label: `find:${slice.key} (retry on session model)`, phase: "Deep Scan", schema: FINDER_SCHEMA,
     });
     if (r && Array.isArray(r.findings)) {
-      log(`✓ finder slice "${slice.key}" recovered on attempt 3 (opus)`);
+      log(`✓ finder slice "${slice.key}" recovered on attempt 3 (session model)`);
       return r;
     }
-    log(`⚠ finder slice "${slice.key}" attempt 3 (opus) returned no valid output`);
+    log(`⚠ finder slice "${slice.key}" attempt 3 (session model) returned no valid output`);
   } catch (e) {
-    log(`⚠ finder slice "${slice.key}" attempt 3 (opus) threw: ${e && e.message}`);
+    log(`⚠ finder slice "${slice.key}" attempt 3 (session model) threw: ${e && e.message}`);
   }
 
   return null; // every attempt failed → dropped slice, and the run HALTS on it
@@ -1115,7 +1127,7 @@ async function scanSlice(slice) {
       ].join("\n");
 
       // Attempt 1 — sonnet. Attempt 2 names the likely mistake and escalates to
-      // the model that has never made it. Same shape as the finder escalation.
+      // the session's model. Same shape as the finder escalation.
       const attempt1 = await gatedAgent(verifyPrompt, {
         label: `verify:${sliceKey}#${batchNo + 1}`, phase: "Deep Scan",
         schema: VERIFY_BATCH_SCHEMA, model: "sonnet",
@@ -1123,8 +1135,8 @@ async function scanSlice(slice) {
       const v = (attempt1 && Array.isArray(attempt1.verdicts)) ? attempt1 : await gatedAgent(
         verifyPrompt + UNWRAP_HINT,
         {
-          label: `verify:${sliceKey}#${batchNo + 1} (retry on opus)`, phase: "Deep Scan",
-          schema: VERIFY_BATCH_SCHEMA, model: "opus",
+          label: `verify:${sliceKey}#${batchNo + 1} (retry on session model)`, phase: "Deep Scan",
+          schema: VERIFY_BATCH_SCHEMA,
         }
       );
 
@@ -1309,7 +1321,7 @@ if (allFindings.length > 1) {
         ``,
         dedupList.slice(0, 120000),
       ].join("\n"),
-      { label: "synthesis:dedup", phase: "Synthesis", schema: DEDUP_SCHEMA, model: "opus" }
+      { label: "synthesis:dedup", phase: "Synthesis", schema: DEDUP_SCHEMA }
     );
     mergeGroups = (d && Array.isArray(d.groups)) ? d.groups : [];
   } catch (e) {
@@ -1478,7 +1490,7 @@ async function architectPass(findings) {
 
     const r = await gatedAgent(prompt, {
       label: `architect ${ci + 1}/${chunks.length}`, phase: "Architect",
-      schema: ARCHITECT_SCHEMA, model: "opus",
+      schema: ARCHITECT_SCHEMA,
     });
     return (r && Array.isArray(r.placements)) ? r : null;
   }));
@@ -1758,7 +1770,7 @@ log(`register written in ${chunkOk}/${chunks.length} chunks (${counts.total} fin
 const synthesis = { status: "written", counts, archivePath, tdRange: `TD-${tdStart}..TD-${lastTd}`, finalFindings };
 log(`register written: ${JSON.stringify(synthesis.counts)} (${synthesis.tdRange})`);
 
-// ── Consolidation Opportunities (opus + graph-assisted) ────────────────────────
+// ── Consolidation Opportunities (graph-assisted) ────────────────────────
 // After the register is written (TD numbers final), cluster HIGH-CONFIDENCE groups
 // of TDs that share a root and should be fixed as ONE workstream (duplicate-function
 // families, batch dead-code deletions, a guard-pattern missing across N sites, god-file
@@ -1816,7 +1828,7 @@ try {
       ``,
       consInput.slice(0, 140000),
     ].join("\n"),
-    { label: "consolidation:cluster", phase: "Consolidation", schema: CONS_SCHEMA, model: "opus" }
+    { label: "consolidation:cluster", phase: "Consolidation", schema: CONS_SCHEMA }
   ).catch((e) => { log(`consolidation cluster failed (non-fatal): ${e && e.message}`); return null; });
 
   const groups = (consAgent && Array.isArray(consAgent.groups)) ? consAgent.groups : [];

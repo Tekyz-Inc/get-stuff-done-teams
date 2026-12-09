@@ -111,8 +111,6 @@ If yes, read `.gsd/` state and create equivalent `.gsd-t/` structure.
 .gsd-t/
 ├── contracts/
 │   └── .gitkeep
-├── domains/
-│   └── .gitkeep
 ├── progress.md
 ├── token-log.md
 └── qa-issues.md
@@ -156,19 +154,8 @@ Create `.gsd-t/progress.md`:
 ## Status: INITIALIZED
 ## Date: {today YYYY-MM-DD HH:MM TZ — source from the live `[GSD-T NOW]` signal; never date-only}
 
-## Milestones
-| # | Milestone | Status | Domains |
-|---|-----------|--------|---------|
-| 1 | {TBD} | not started | TBD |
-
-## Domains
-(populated as work is planned)
-
 ## Contracts
-(populated as work is planned)
-
-## Integration Checkpoints
-(populated during plan phase)
+(listed as contracts are written to `.gsd-t/contracts/`)
 
 ## Decision Log
 - {date}: Project initialized with GSD-T workflow
@@ -210,7 +197,6 @@ Create a starter template:
 This project uses contract-driven development.
 - State: .gsd-t/progress.md
 - Contracts: .gsd-t/contracts/
-- Domains: .gsd-t/domains/
 ```
 
 If `CLAUDE.md` exists but doesn't reference GSD-T, append the GSD-T section.
@@ -346,8 +332,8 @@ This creates `CLAUDE.md updates.md` — an append-only log of CLAUDE.md changes.
 After initialization:
 
 1. **If existing code with tests**: Run the full test suite to establish a baseline. Document results in `.gsd-t/progress.md`
-2. **If existing code without tests**: Playwright is now set up (Step 11) — note unit test framework should be added as part of the first milestone
-3. **If greenfield**: Playwright is ready. Note that unit test infrastructure should be added in Milestone 1
+2. **If existing code without tests**: Playwright is now set up (Step 11) — note that a unit test framework should be added with the first feature work
+3. **If greenfield**: Playwright is ready. Note that unit test infrastructure should be added with the first feature work
 4. **Verify init outputs**: Confirm all created files exist and are non-empty
 
 ## Step 13: Report

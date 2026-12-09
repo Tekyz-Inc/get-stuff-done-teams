@@ -1623,12 +1623,10 @@ function initDocs(projectDir, projectName, today) {
 function initGsdtDir(projectDir, projectName, today) {
   const gsdtDir = path.join(projectDir, ".gsd-t");
   const contractsDir = path.join(gsdtDir, "contracts");
-  const domainsDir = path.join(gsdtDir, "domains");
 
   ensureDir(contractsDir, projectDir);
-  ensureDir(domainsDir, projectDir);
 
-  for (const dir of [contractsDir, domainsDir]) {
+  for (const dir of [contractsDir]) {
     const gitkeep = path.join(dir, ".gitkeep");
     if (isSymlink(gitkeep)) continue;
     try { fs.writeFileSync(gitkeep, "", { flag: "wx" }); }
@@ -1707,8 +1705,7 @@ function showInitTree(projectDir) {
   log("  │   └── infrastructure.md");
   log("  └── .gsd-t/");
   log("      ├── progress.md");
-  log("      ├── contracts/");
-  log("      └── domains/");
+  log("      └── contracts/");
   log("");
   log(`${BOLD}Next steps:${RESET}`);
   log(`  1. Edit CLAUDE.md — add project overview and tech stack`);

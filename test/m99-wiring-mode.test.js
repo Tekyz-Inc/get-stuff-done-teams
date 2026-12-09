@@ -127,6 +127,37 @@ test("scan workflow: the global graph call uses `graph query`, which prints the 
   assert.ok(!content.includes("gsd-t graph ${verb}${targetArg}"), "the text-printing form is gone");
 });
 
+test("scan workflow: the classifier gets the reason's leading token, not the relay agent's sentence", () => {
+  // A relay agent returned "graph-absent: the global `gsd-t graph query status` returned…" and the
+  // classifier, handed the whole sentence, called an un-indexed project BROKEN — no build ran.
+  const scanPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
+  const content = fs.readFileSync(scanPath, "utf8");
+  const start = content.indexOf("function reasonToken(reason)");
+  assert.ok(start !== -1, "reasonToken is defined");
+  const body = content.slice(start, content.indexOf("\n}\n", start) + 3);
+  const reasonToken = new Function(`${body}; return reasonToken;`)();
+  assert.equal(reasonToken('graph-absent: the global `gsd-t graph query status` returned {"ok": false}'), "graph-absent");
+  assert.equal(reasonToken("graph-absent"), "graph-absent");
+  assert.equal(reasonToken("  graph-broken — db locked"), "graph-broken");
+  assert.equal(reasonToken(undefined), "");
+  assert.ok(content.includes("const reason = reasonToken(rawReason);"), "classifyGraphFailure normalises before building the command");
+});
+
+test("scan workflow: every graph command carries its own cd into the project", () => {
+  // "Use cwd …" was advice: a relay agent ran the dead-code query in the session's folder and the
+  // finders were handed another project's candidates.
+  const scanPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
+  const content = fs.readFileSync(scanPath, "utf8");
+  for (const cmd of [
+    "${_cdProject}node bin/gsd-t-graph-query-cli.cjs ${verb}${targetArg}",
+    "${_cdProject}gsd-t graph query ${verb}${targetArg}",
+    "${_cdProject}node bin/gsd-t.js graph index",
+    "${_cdProject}gsd-t graph index",
+    "${_cdProject}gsd-t graph-availability classify",
+  ]) assert.ok(content.includes(cmd), `command is built with the cd prefix: ${cmd}`);
+  assert.ok(!content.includes("`gsd-t graph query ${verb}"), "no graph query without the cd prefix");
+});
+
 test("scan workflow: both remaining wiring modes are handled — disabled, wired", () => {
   const scanPath = path.join(ROOT, "templates", "workflows", "gsd-t-scan.workflow.js");
   const content = fs.readFileSync(scanPath, "utf8");
