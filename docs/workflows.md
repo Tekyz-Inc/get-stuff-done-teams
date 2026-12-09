@@ -13,7 +13,7 @@
 ### Onboard a project
 
 1. In the project, run `/gsd-t-init-scan-setup`.
-2. It sets up git, runs `gsd-t init` (CLAUDE.md, docs/, .gsd-t/, bin/ tools, registration), runs `/gsd-t-scan`, then rewrites the project CLAUDE.md from the scan findings and logs the rewrite.
+2. It sets up git, runs `gsd-t init` (CLAUDE.md, docs/, .gsd-t/, bin/ tools, registration), runs `/gsd-t-scan`, then rewrites the project CLAUDE.md from the repo as it is now and logs the rewrite.
 3. Existing `.gsd-t/` artifacts only skip re-creating directories; scan and the CLAUDE.md refresh always run.
 
 ### Everyday change
@@ -36,11 +36,11 @@
 
 ### Scan
 
-1. `/gsd-t-scan` resolves `gsd-t workflow-path scan` and calls the Workflow.
-2. Preflight → volume probe (cohesive sub-domains) → graph wiring (index if absent; dead-code, dangling, cluster slices).
-3. `gsd-t slice-budget` splits slices by line count; it never drops a slice, and a failure halts.
-4. Deep finder per slice → single verify → synthesis (archive the prior register, write the new one, continue TD numbering) → consolidation of related findings.
-5. Document stage: living docs, five dimension files under `.gsd-t/scan/`, and a plain-English companion.
+1. `/gsd-t-scan` runs `gsd-t scan-plan`, a program with no model. No code yet → stop. Graph missing or broken → rebuilt once; still unusable → stop (exit 3, no grep fallback).
+2. The same program cuts the code into slices by folder tree and line budget, every file in exactly one slice, and writes `.gsd-t/scan/plan.json`.
+3. The session chooses a model per slice (product code stays on the session's model; a slice that is almost all tests or generated code may go to a cheaper one), then resolves `gsd-t workflow-path scan` and calls the Workflow with the plan.
+4. Review: one reviewer per slice reads every file in it, on the model chosen for that slice, using the graph for callers and reach; one more checks the documents against the code. A reviewer that returns nothing stops the scan before anything is written.
+5. Merge: one agent, on the session's model, folds duplicates, ranks worst first, archives the prior register and writes `.gsd-t/techdebt.md` (TD numbering continues). No documents are written.
 
 ### Pause and resume
 

@@ -239,3 +239,32 @@ test("M117: a block is written to the graph ledger", () => {
     assert.strictEqual(ev.consumer, "search-guard");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+// --- Separators without spaces, a second line, and `git grep` (2026-12-09) ---
+//
+// The guard read a stage by its first word, and only saw a separator that stood alone as a
+// token. These four spellings of the same structural search all got through.
+for (const [name, command] of [
+  ["after a semicolon", "cd src; grep -rn 'function handleFoo(' ."],
+  ["on a second line", "cd src\ngrep -rn 'function handleFoo(' ."],
+  ["after a pipe with no spaces", "cat src/a.js|grep -n 'function handleFoo('"],
+  ["as git grep", "git grep -n 'function handleFoo('"],
+  ["as git -C <dir> grep", "git -C src grep -n 'function handleFoo('"],
+  ["behind timeout", "timeout 30 grep -rn 'function handleFoo(' src"],
+]) {
+  test(`a structural search ${name} is blocked`, () => {
+    const root = makeProject();
+    try {
+      assert.strictEqual(runGuard(root, command).decision, "deny", command);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+}
+
+test("a redirection is not mistaken for a separator, and a quoted separator stays inside its pattern", () => {
+  const root = makeProject();
+  try {
+    assert.strictEqual(runGuard(root, "npm test > out.log 2>&1").decision, "allow");
+    assert.strictEqual(runGuard(root, "git status; git log --oneline | head -3").decision, "allow");
+    assert.strictEqual(runGuard(root, "grep -n --include='*.md' 'install; then update' README.md").decision, "allow", "a semicolon inside quotes is text");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

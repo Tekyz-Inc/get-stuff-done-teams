@@ -131,3 +131,8 @@ test-results/
 .gsd-t/index.scip
 .gsd-t/index-python.scip
 .gsd-t/testplan-halt-rounds.json
+
+# Scan plan written by gsd-t scan-plan (rebuilt on every scan)
+.gsd-t/scan/plan.json
+# One-hour marker for a graph re-index that did not help
+.gsd-t/.graph-reindex-failed

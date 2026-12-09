@@ -22,6 +22,7 @@
 | Questions switch | `gsd-t questions on \| off \| status` — per Claude session (`CLAUDE_CODE_SESSION_ID`); on lasts 12 hours; uninstall removes the switches |
 | Second Claude account | `gsd-t link-config-dir ~/.claude-<name>` |
 | Update every project + its worktrees | `gsd-t update` (worktrees with an open session are skipped) |
+| Scan plan | `gsd-t scan-plan [--project <dir>] [--min N] [--max N]` — writes `.gsd-t/scan/plan.json`; exit 0 planned or nothing to scan, 3 graph unavailable, 2 plan does not add up, 64 bad input |
 | Workflow path | `gsd-t workflow-path scan` |
 | Talk (spoken conversation) | Starts on its own with the first session. `gsd-t talk status \| stop`; `gsd-t talk [--voice kokoro\|google]` runs it in the foreground. Needs `uv` and tmux; handoff file `~/.claude/.gsd-t-talk.json` |
 | PseudoCode style | `gsd-t pseudocode-style --doc <f> \| --dir <d>` |
@@ -108,7 +109,7 @@ Guard hooks run from `$(npm root -g)/@tekyzinc/gsd-t/scripts/`. Hooks from earli
 | `progress.md` | Version, status, Decision Log |
 | `contracts/` | Interfaces between parts |
 | `pseudocode/` | Architect plans |
-| `scan/` | Scan register, dimension files, archives |
+| `scan/` | Scan plan (`plan.json`) and archived registers; the register itself is `techdebt.md` |
 | `graphDB/` | `graph.db` (+WAL/SHM), SCIP indexes, `logs/graph-events-NNN.jsonl` |
 | `continue-here-*.md` | Pause checkpoints |
 | `fallbacks.json` | Approved fallbacks |

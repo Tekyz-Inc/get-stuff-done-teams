@@ -19,7 +19,7 @@ v6 removed the phase pipeline (milestone → partition → plan → execute → 
 ### CLI (`bin/gsd-t.js`)
 
 - Node built-ins only in the CLI itself; the graph needs `better-sqlite3` and `tree-sitter` (+ TypeScript / Python grammars), declared as package dependencies. `install` also installs the SCIP indexers.
-- Subcommands: `install`, `update` (`update-all` is an old alias), `init`, `register`, `status`, `uninstall`, `doctor`, `changelog`, `graph`, `pick-worktree`, `worktrees`, `setup-playwright`, `workflow-path`, `talk`, plus the tool routes `install-check`, `slice-budget`, `pseudocode-style`, `graph-availability`.
+- Subcommands: `install`, `update` (`update-all` is an old alias), `init`, `register`, `status`, `uninstall`, `doctor`, `changelog`, `graph`, `pick-worktree`, `worktrees`, `setup-playwright`, `workflow-path`, `talk`, plus the tool routes `install-check`, `scan-plan`, `slice-budget`, `pseudocode-style`, `graph-availability`.
 - `PROJECT_BIN_TOOLS` lists what is copied into every project's `bin/`. `bin/gsd-t-install-check.cjs` parses that array from the source text, so it must keep the `const PROJECT_BIN_TOOLS = [ … ];` shape.
 
 ### Commands (`commands/`)
@@ -52,7 +52,7 @@ The guard hooks run from the installed package path. `update-check` and `auto-ro
 | Store path resolution + telemetry sink | `bin/gsd-t-graph-store-resolver.cjs` |
 | Exclude list (`.gsd-t/graph-exclude.json`) + git-visible file list (`.gitignore` respected by indexer and freshness) | `bin/gsd-t-graph-exclude.cjs` |
 | Native module loading (project → global → dev, fail loud) | `bin/gsd-t-require-store.cjs` |
-| Availability probe for workflows | `bin/gsd-t-graph-availability.cjs` |
+| Absent-vs-broken classifier (scan planner, CLI) | `bin/gsd-t-graph-availability.cjs` |
 | Usage rollup (`graph metrics`) | `bin/gsd-t-graph-metrics-rollup.cjs` |
 | Hook classifiers | `bin/gsd-t-code-search-classifier.cjs` (search guard), `gsd-t-grep-classifier.cjs` (its hook, the graph intercept, is retired; no hook uses it) |
 
@@ -65,11 +65,11 @@ The guard hooks run from the installed package path. `update-check` and `auto-ro
 
 ### Workflows (`templates/workflows/`)
 
-Only `gsd-t-scan.workflow.js` remains. Its command file resolves the absolute path with `gsd-t workflow-path scan` and calls `Workflow({scriptPath, args})`.
+Only `gsd-t-scan.workflow.js` remains. Its command file runs `gsd-t scan-plan`, resolves the absolute path with `gsd-t workflow-path scan` and calls `Workflow({scriptPath, args})` with the plan as `args`.
 
-**Sandbox invariant:** the Workflow runtime provides only `agent`, `parallel`, `pipeline`, `log`, `phase`, `budget`, `args`; no `require` / `fs` / `path` / `child_process` / `process`, and `args` arrives as a JSON string. The script parses `args` itself and runs every CLI call inside an `agent()`'s Bash. Lint: `test/m71-workflow-runtime-native-lint.test.js`.
+**Sandbox invariant:** the Workflow runtime provides only `agent`, `parallel`, `pipeline`, `log`, `phase`, `budget`, `args`; no `require` / `fs` / `path` / `child_process` / `process`, and `args` arrives as a JSON string. The script parses `args` itself and runs no CLI call: the setup is done by `gsd-t scan-plan` before it starts, and reviewers query `gsd-t graph` from their own Bash. It hard-codes no model. Lint: `test/m71-workflow-runtime-native-lint.test.js`.
 
-- **Scan** — preflight → volume probe → graph wiring (index if absent, structural slice) → line-budgeted slices (`bin/gsd-t-slice-budget.cjs`; a failure halts) → deep finder per slice + verify → synthesis (archive prior register, write new one) → consolidation → living docs + dimension files + plain-English companion.
+- **Scan** — first `bin/gsd-t-scan-plan.cjs`, a program with no model: has-code check → graph check (a missing or broken index is rebuilt once; still unusable exits 3 `graph-unavailable`, no grep fallback) → cut by folder tree + line budget (`bin/gsd-t-slice-budget.cjs` supplies the file list, line counts and budget), every file in exactly one slice, written to `.gsd-t/scan/plan.json`. Then the Workflow, two phases: Review (one reviewer per slice + one doc-drift reviewer, each on the session's model unless the lead session named a cheaper one for it in the plan; a reviewer that returns nothing stops the scan before anything is written) → Merge (always on the session's model: archive the prior register, write `.gsd-t/techdebt.md`, continue TD numbering). No documents are written.
 
 Debug is not a Workflow: `/gsd-t-debug` is a plain command the session follows itself — reproduce → graph localize (`blast-radius`, `who-calls`, `who-imports`, `body`) → at most two fix cycles → halt and report. The two-cycle cap is the Debugging rule in the global `CLAUDE.md`.
 
@@ -166,7 +166,7 @@ One object in `bin/gsd-t.js` drives every retirement: commands, `~/.claude/bin` 
 | `.gsd-t/progress.md` | Version, status, timestamped Decision Log |
 | `.gsd-t/contracts/` | Interfaces between parts |
 | `.gsd-t/pseudocode/PseudoCode-*.md` | Architect plans (plain-English decision trees) |
-| `.gsd-t/scan/` | Scan register, dimension files, archives |
+| `.gsd-t/scan/` | Scan plan (`plan.json`) and archived registers; the register itself is `.gsd-t/techdebt.md` |
 | `.gsd-t/graphDB/` | Code graph store, SCIP indexes, telemetry |
 | `.gsd-t/fallbacks.json` | Approved fallbacks |
 | `.gsd-t/graph-exclude.json`, `graph-search-gate.json` | Graph exclude list; search-guard opt-out |

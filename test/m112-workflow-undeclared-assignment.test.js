@@ -217,11 +217,3 @@ test('M112: an ordinary reassignment is not reported', () => {
   const found = undeclaredAssignments(fine).filter((f) => f.name !== 'total');
   assert.deepEqual(found, [], 'declared names and property assignments must pass');
 });
-
-test('M112: the scan declares slices at the scope that runs them', () => {
-  const src = fs.readFileSync(path.join(WF_DIR, 'gsd-t-scan.workflow.js'), 'utf8');
-  assert.match(src, /let slices = rawSlices;/,
-    'it must start as the probe carve, so the budget-failed branch needs no assignment');
-  assert.match(src, /slices-declared-at-the-scope-that-runs-them/,
-    'the rule must be in the guard map');
-});

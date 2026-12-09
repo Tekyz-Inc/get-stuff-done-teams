@@ -3078,6 +3078,8 @@ function _graphQueryCli(verbAndArgs) {
     encoding: "utf8",
     cwd: process.cwd(),
     timeout: 30000,
+    // The default is 1 MB; a large answer cut there fails to parse and reads as a broken graph.
+    maxBuffer: 256 * 1024 * 1024,
   });
   return _classifyGraphSpawnResult(result);
 }
@@ -3162,6 +3164,56 @@ function doGraphStatus() {
   if (envelope.detail) log(JSON.stringify(envelope, null, 2));
 }
 
+// ─── A missing or broken graph re-indexes itself, once ─────────────────────────
+// [RULE] graph-unavailable-reindexes-once-never-greps
+//
+// A query that finds the graph missing or broken rebuilds the index and asks again.
+// This lives in the tool, not in a rule a model has to remember: when the only
+// instruction was "missing graph → run gsd-t graph index", sessions grepped instead
+// and the graph stayed broken for weeks. There is no grep fallback anywhere in this
+// path. Still unavailable after the rebuild → the envelope says so and the exit code is 1.
+//
+// One rebuild per verb per hour: a verb that stays broken after a rebuild is a bug
+// a second rebuild will not fix, and an index build on a large repo takes minutes.
+const GRAPH_UNAVAILABLE_REASONS = new Set(["graph-absent", "graph-broken"]);
+const GRAPH_HEAL_MARKER = path.join(".gsd-t", ".graph-reindex-failed");
+const GRAPH_HEAL_WINDOW_MS = 60 * 60 * 1000;
+
+function _graphQueryHealing(argv) {
+  const first = _graphQueryCli(argv);
+  if (first.ok || !GRAPH_UNAVAILABLE_REASONS.has(first.reason)) return first;
+
+  const verb = String(argv[0]);
+  const marker = path.join(process.cwd(), GRAPH_HEAL_MARKER);
+  const remedy = "Fix the graph: run `gsd-t graph status` and repair what it reports. Do not search the code with grep in its place.";
+  if (fs.existsSync(marker)) {
+    const age = Date.now() - fs.statSync(marker).mtimeMs;
+    const lastVerb = fs.readFileSync(marker, "utf8").trim();
+    if (lastVerb === verb && age < GRAPH_HEAL_WINDOW_MS) {
+      process.exitCode = 1;
+      return { ...first, reindexed: false, remedy: `A re-index ${Math.round(age / 60000)} minute(s) ago did not fix "${verb}". ${remedy}` };
+    }
+  }
+
+  process.stderr.write(`[gsd-t graph] ${first.reason} — re-indexing once, then asking again (no grep fallback)\n`);
+  const { spawnSync } = require("child_process");
+  const idxPath = path.join(__dirname, "gsd-t-graph-index.cjs");
+  // The build's output goes to stderr so stdout stays the one JSON envelope.
+  const built = spawnSync(process.execPath, [idxPath, "build", "--repo", process.cwd()], {
+    cwd: process.cwd(), stdio: ["ignore", 2, 2], timeout: 30 * 60 * 1000,
+  });
+  const buildOk = !built.error && !built.signal && built.status === 0;
+  const second = buildOk ? _graphQueryCli(argv) : first;
+  if (second.ok || !GRAPH_UNAVAILABLE_REASONS.has(second.reason)) {
+    if (fs.existsSync(marker)) fs.rmSync(marker);
+    return second;
+  }
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, verb + "\n");
+  process.exitCode = 1;
+  return { ...second, reindexed: buildOk, remedy: (buildOk ? "The index was rebuilt and the graph is still unavailable. " : "The index rebuild failed. ") + remedy };
+}
+
 /**
  * gsd-t graph query <verb> [args...]
  * Delegates the verb directly to the D5 CLI.
@@ -3174,7 +3226,9 @@ function doGraphQuery(args) {
     info("Verbs: status, who-imports, who-calls, body, blast-radius, who-uses [--writes|--reads], table, cluster, dead-code, orphan, dangling, test-impl");
     return;
   }
-  const envelope = _graphQueryCli([verb].concat(args.slice(1)));
+  // `status` only reports; every other verb re-indexes a missing or broken graph once.
+  const argv = [verb].concat(args.slice(1));
+  const envelope = verb === "status" ? _graphQueryCli(argv) : _graphQueryHealing(argv);
   log(JSON.stringify(envelope, null, 2));
 }
 
@@ -3184,13 +3238,13 @@ function doGraph(args) {
     case "index":         doGraphIndex(); break;
     case "status":        doGraphStatus(); break;
     case "query":         doGraphQuery(args.slice(1)); break;
-    case "who-imports":   { const e = _graphQueryCli(["who-imports", args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
-    case "who-calls":     { const e = _graphQueryCli(["who-calls",   args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
-    case "blast-radius":  { const e = _graphQueryCli(["blast-radius", args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
-    case "body":          { const e = _graphQueryCli(["body",         args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
+    case "who-imports":   { const e = _graphQueryHealing(["who-imports", args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
+    case "who-calls":     { const e = _graphQueryHealing(["who-calls",   args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
+    case "blast-radius":  { const e = _graphQueryHealing(["blast-radius", args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
+    case "body":          { const e = _graphQueryHealing(["body",         args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
     // Database tables (Drizzle pgTable/mysqlTable/sqliteTable + pgEnum).
-    case "who-uses":      { const e = _graphQueryCli(["who-uses"].concat(args.slice(1))); log(JSON.stringify(e, null, 2)); break; }
-    case "table":         { const e = _graphQueryCli(["table",        args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
+    case "who-uses":      { const e = _graphQueryHealing(["who-uses"].concat(args.slice(1))); log(JSON.stringify(e, null, 2)); break; }
+    case "table":         { const e = _graphQueryHealing(["table",        args[1] || ""]); log(JSON.stringify(e, null, 2)); break; }
     case "metrics":       { // M99 D3-T2: append-only arm — rollup the telemetry ledger
       const _metricsRollup = require("./gsd-t-graph-metrics-rollup.cjs");
       const _metricsJson = (args[1] === "--json" || args[2] === "--json");
@@ -3261,6 +3315,7 @@ function showHelp() {
   log(`  ${CYAN}link-config-dir${RESET}     Share this setup with another Claude config dir (second account)`);
   log(`  ${CYAN}directives-scan${RESET}     List directive files that still name retired GSD-T commands`);
   log(`  ${CYAN}setup-playwright${RESET}    Install Playwright into a project`);
+  log(`  ${CYAN}scan-plan${RESET}           Plan a scan: has-code check, graph check, cut the code into slices`);
   log(`  ${CYAN}workflow-path${RESET}       Print the absolute path of a workflow (scan)`);
   log(`  ${CYAN}talk${RESET}                Spoken conversations with your sessions (status, stop)`);
   log(`  ${CYAN}help${RESET}                Show this help\n`);
@@ -3572,6 +3627,14 @@ if (require.main === module) {
       process.exit(res.status == null ? 1 : res.status);
     }
 
+    case "scan-plan": {
+      // `gsd-t scan-plan [--project <dir>]` — the scan's setup, done by a program:
+      // has-code check, graph usable (built once if absent, else halt), and the cut.
+      const { spawnSync } = require("child_process");
+      const js = path.join(__dirname, "gsd-t-scan-plan.cjs");
+      const res = spawnSync(process.execPath, [js, ...args.slice(1)], { stdio: "inherit" });
+      process.exit(res.status == null ? 1 : res.status);
+    }
     case "slice-budget": {
       // M112 — `gsd-t slice-budget --project <dir> --slices <json>` measures a
       // slice plan in LINES and splits what is over the ceiling. Deterministic:

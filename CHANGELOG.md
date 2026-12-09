@@ -2,6 +2,24 @@
 
 All notable changes to GSD-T are documented here. Updated with each release.
 
+## [6.11.10] - 2026-12-09
+
+### Changed — the scan is rebuilt; the graph repairs itself
+
+The scan grew to hold up weaker models: a model sized the code and proposed the cut, small helper agents relayed every command, reviewers ran on a cheaper model with a retry ladder, a second pass re-checked every finding, and ten documents were written on every run. A five-file project took 35 agents. It now takes 3.
+
+- **`gsd-t scan-plan`** (new, `bin/gsd-t-scan-plan.cjs`): a program does everything that needs no judgment. It checks that the project has code, makes sure the graph is usable, cuts the code into slices along the folder tree within a line budget, checks that every code file is in exactly one slice, and writes the plan to `.gsd-t/scan/plan.json`. The same project always gets the same slices. Each slice reports how much of it is test code.
+- **The scan Workflow** is 237 lines, down from 2,139: one reviewer per slice, one check of the documents against the code, one merge that writes `.gsd-t/techdebt.md` worst first in plain words. A reviewer that returns nothing stops the scan and names its slice; resuming re-runs only that slice.
+- **The lead session chooses the model per slice.** Product code stays on the session's model; a slice that is almost all tests, fixtures or generated code, and the document check, can go to a cheaper one. No model name is hard-coded in the script, and an unknown name is refused.
+- **Coverage is files read out of files planned.** Each reviewer reports its count, and a file nobody finished is named in the register.
+- **No documents are written.** The living docs, the five dimension files, the plain-English copy and the `share/` copies are gone; a document that disagrees with the code is reported as a finding.
+- **The graph repairs itself.** Any `gsd-t graph` query that finds the index missing or broken rebuilds it once and asks again; still unavailable exits 1 with the repair step. This is in the program, so it no longer depends on a session remembering to run `gsd-t graph index`. The search guard hook still blocks a structural grep, with or without a graph. One rebuild per verb per hour.
+- Removed with the old scan: the volume probe, the Graph-Wiring phase, `graphMode`, the wiring ledger line for scan, the verify pass, the architect stage, the consolidation phase and the tests of those internals.
+
+Run in the Workflow sandbox before release: a five-file project took 3 agents and read 4 of 4 files (8 findings), once on the session's model and once with the slice on sonnet; a 223-file copy of this repo, cut into 5 slices, took 7 agents, read 222 of 223 files with the unfinished one named, and wrote 125 items. That larger run found a hole in the search guard and a pipe bug in the graph CLI, both fixed in this release (a structural search after ';', a newline, an unspaced '|' or as 'git grep' is now blocked; a graph answer over 64 KB now reaches a pipe whole).
+
+Behaviour changes: `/gsd-t-scan` writes only the register; `gsd-t graph <verb>` may spend minutes rebuilding an index the first time it finds none.
+
 ## [6.10.10] - 2026-12-09
 
 ### Removed — parts a stronger model no longer needs

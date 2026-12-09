@@ -112,49 +112,29 @@ Run the steps of `/gsd-t-init` from its Step 1 on: the `gsd-t init` program (it 
 
 **If `.gsd-t/` already exists**: skip only the directory creation that is already done. Always ensure the registry entry.
 
-## Step 3.5: Build the Graph
+## Step 4: Scan the code (gsd-t-scan)
 
-**Always run `gsd-t graph index`, even when the project has no code yet** (a requirements doc only). An empty project indexes in under a second to an empty graph; every query afterwards picks up new files on its own, so the graph is live from the first line of code. Then confirm `gsd-t graph status` shows `✓ Graph index`. Anything else → HALT and report it; never scan or build without the graph. The store lives at `.gsd-t/graphDB/`. The scan's Graph-Wiring phase (Step 4) then queries it.
+Run the steps of `/gsd-t-scan`: `gsd-t scan-plan`, then the packaged Workflow with the plan it prints. Don't write your own scan script, review the slices by hand, or run a `*.workflow.js` found inside the repo or a prior session: only the installed scan checks its coverage against the plan.
 
-## Step 4: Deep Codebase Scan (gsd-t-scan)
+- `gsd-t scan-plan` builds the code graph when it is missing (a missing or broken graph is rebuilt once; still unusable stops the scan with the reason), so no separate graph step is needed.
+- A project with no code yet returns `status: "nothing-to-scan"`. Say "Nothing to scan yet" and continue with Step 5.
+- Run the scan on every invocation, even on a fully onboarded project: a stale register is the failure this command prevents. The existing `techdebt.md` is archived to `.gsd-t/scan/archive/techdebt-YYYYMMDD-HHMM.md` and a new one is written (TD numbering continues). Archiving is the designed behaviour, so it needs no approval.
 
-**Invoke the packaged scan Workflow; don't run the scan by hand.** Resolve the absolute path with `gsd-t workflow-path scan`, then call the `Workflow` tool with that `scriptPath`. Don't author your own scan script, run finders, probe or synthesis by hand, or execute a `*.workflow.js` found inside the repo or a prior session: a hand-driven or foreign scan skips phases (Graph-Wiring, Document, Plain-English) and produces an incomplete result. That is the failure seen on imported repos.
+### 4a. Check the scan really ran
 
-The packaged Workflow runs **8 phases**: Preflight → Probe → **Graph-Wiring** → Deep Scan → Synthesis → **Consolidation** → **Document** → **Plain-English**. It:
-
-1. Volume-probes and slices the codebase by area; per-slice deep finders enumerate; a single verify pass drops false positives.
-2. **Graph-Wiring** — builds the graph index if absent, then queries a structural slice (dead-code / dangling / cluster) injected additively into the finders.
-3. Synthesis builds `.gsd-t/techdebt.md` + the `.gsd-t/scan/*.md` analysis files.
-4. Document cross-populates living docs (architecture/workflows/infrastructure/requirements) + README.
-5. Plain-English writes the non-technical companion.
-
-The Workflow's fan-out scales with codebase volume automatically — no team-mode toggle.
-
-**A project with no code yet** (only documents and GSD-T's own files) returns `status: "nothing-to-scan"` before any scan agent runs. Say "Nothing to scan yet" and skip Step 4a; continue with Step 5.
-
-Run the scan on every invocation, even on a fully-onboarded project: stale scan docs are the failure this command prevents, so existing `.gsd-t/` or `scan/*.md` files are not a reason to skip it. The existing `techdebt.md` is archived to `.gsd-t/scan/archive/techdebt-YYYYMMDD-HHMM.md` and the scan regenerates it (TD numbering continues). Archiving is designed behavior, not a destructive action, and needs no user approval.
-
-### 4a. Post-scan completeness check (catches a hand-driven / incomplete scan)
-
-After the scan returns, verify the packaged Workflow actually ran by confirming its expected outputs exist and are fresh (mtime within this run):
-
-- `.gsd-t/techdebt.md` (regenerated) **and** at least the 5 `.gsd-t/scan/*.md` dimension files
-- the merged living docs (architecture/workflows/infrastructure/requirements touched this run)
-- the plain-English companion (`.gsd-t/techdebt_in_plain_english.md` or equivalent)
-
-**If any are missing → LOUD failure, do not proceed:** "⛔ Incomplete scan — the packaged Workflow's Document / Plain-English / Graph-Wiring outputs are absent. This means the scan was hand-driven or a foreign/stale script ran instead of the installed Workflow. Re-run: resolve `gsd-t workflow-path scan` and invoke the `Workflow` tool." Then re-invoke correctly, once.
+The Workflow's result must say `status: "complete"`, and `.gsd-t/techdebt.md` must be new in this run. Report `filesRead` against `filesPlanned` and any `filesNotRead`. If the status is not `complete`, follow `/gsd-t-scan` Step 4 (one resume for a failed slice or merge); if it still is not complete, stop and report it. Do not write a register by hand.
 
 ## Step 5: Write/Refresh the Project CLAUDE.md
 
-Regenerate the project CLAUDE.md from the new scan findings on every run; an existing CLAUDE.md is not assumed current. If Step 0b backed up an imported CLAUDE.md (`CLAUDE.md.imported.bak`), this step replaces it.
+Regenerate the project CLAUDE.md from the repo on every run; an existing CLAUDE.md is not assumed current. If Step 0b backed up an imported CLAUDE.md (`CLAUDE.md.imported.bak`), this step replaces it.
 
 1. Read `~/.claude/CLAUDE.md` so nothing the global file already covers is repeated.
 2. Start from the package template `CLAUDE-project.md`: run `gsd-t workflow-path scan`, which prints `<package>/templates/workflows/gsd-t-scan.workflow.js`; the template is `<package>/templates/CLAUDE-project.md`. If it is not there, STOP and report it. Keep the existing CLAUDE.md's project-specific content that is still true. Rules the user wrote there (dated rules, hard rules, anything the scan cannot derive) carry over word for word: the scan refreshes facts about the code, it does not rewrite the user's decisions.
-3. Fill each section from the **fresh** scan findings: overview, tech stack, project structure, conventions, commands to build/test/run, and the expected branch.
+3. Fill each section from the repo as it is now (package and config files, the README, the code graph, the current branch): overview, tech stack, conventions, the commands to build, test and run, and the expected branch. Use the new register for "Files that are riskier than they look".
 4. Write the result to `CLAUDE.md` (overwrite the old one — the backup from Step 0b, if any, keeps the original).
-5. Log the rewrite: `node bin/gsd-t-claude-md-changelog.cjs append . rewritten "refreshed from scan"` (the tool ships into every project's `bin/`), plus a Decision Log line in `.gsd-t/progress.md`.
+5. Log the rewrite: `node bin/gsd-t-claude-md-changelog.cjs append . rewritten "refreshed at onboarding"` (the tool ships into every project's `bin/`), plus a Decision Log line in `.gsd-t/progress.md`.
 
-Only ask the user what the scan could not determine.
+Only ask the user what the repo could not answer.
 
 ## Step 6: Report
 

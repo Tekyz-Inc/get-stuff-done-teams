@@ -22,7 +22,7 @@ Every timestamp written to a file comes from the latest `[GSD-T NOW]` or `date`.
 
 # Code Graph — required, never grep around it (hook-enforced)
 
-Structural questions about code (who calls, who imports, what breaks, where defined) are answered by `gsd-t graph` (`who-calls`, `who-imports`, `body`, `who-uses <table>`, `table <table>`). Missing graph → `gsd-t graph index`; stale → re-index; broken → HALT and say so. Grep is only for content the graph doesn't index (`.md`, `.json`, `.sql`, config, prose) — say so with `--include`. A PreToolUse hook blocks structural searches. When it blocks a plain text search, say so with `--include` and run it again; leave the hook itself as it is, because loosening it to get past one block is how the rule stops working.
+Structural questions about code (who calls, who imports, what breaks, where defined) are answered by `gsd-t graph` (`who-calls`, `who-imports`, `body`, `who-uses <table>`, `table <table>`). A missing, stale or broken graph is re-indexed (`gsd-t graph` does it by itself, once, and asks again); still broken after that → HALT and say so. Never grep around a graph that should have answered. Grep is only for content the graph doesn't index (`.md`, `.json`, `.sql`, config, prose) — say so with `--include`. A PreToolUse hook blocks structural searches. When it blocks a plain text search, say so with `--include` and run it again; leave the hook itself as it is, because loosening it to get past one block is how the rule stops working.
 
 # No Fallback, Ever (hook-enforced)
 
