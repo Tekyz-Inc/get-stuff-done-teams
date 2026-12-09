@@ -72,6 +72,14 @@ function getGsdtVersion() {
 }
 
 function getProjectVersion(projectDir) {
+  // `## Version:` in .gsd-t/progress.md is what /checkin maintains, from whichever file the
+  // project versions in. package.json alone logged "v0.1.0" forever for a browser extension
+  // versioned in manifest.json.
+  const progressPath = path.join(projectDir, '.gsd-t', 'progress.md');
+  if (fs.existsSync(progressPath)) {
+    const m = fs.readFileSync(progressPath, 'utf8').match(/^## Version:\s*v?(\d+\.\d+\.\d+[\w.-]*)\s*$/m);
+    if (m) return m[1];
+  }
   const pkgPath = path.join(projectDir, 'package.json');
   if (fs.existsSync(pkgPath)) {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));

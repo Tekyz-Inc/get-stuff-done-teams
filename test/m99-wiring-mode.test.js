@@ -4,9 +4,9 @@
  * M99-D2-T3 + T4 + T5 — per-consumer wiring-mode persistence + scan report header stamp
  *
  * Proves:
- *   - Each consumer (v6: scan/debug) has a
+ *   - The one workflow consumer (scan; debug became a plain command on 2026-12-09) has a
  *     `persistWiringMode` async function defined in its workflow script
- *   - Each workflow script emits exactly one `kind:'wiring'` ledger line call
+ *   - The workflow script emits exactly one `kind:'wiring'` ledger line call
  *     (structural: the function is defined and the correct consumer label is embedded)
  *   - The scan workflow stamps `graphWiringMode` into its report header string
  *   - The scan has no grep fallback: an unavailable graph halts it (2026-12-08)
@@ -29,7 +29,6 @@ const ROOT = path.join(__dirname, "..");
 
 const WORKFLOWS = [
   { name: "scan",      file: "gsd-t-scan.workflow.js",      consumerLabel: '"scan"' },
-  { name: "debug",     file: "gsd-t-debug.workflow.js",     consumerLabel: '"debug"' },
 ];
 
 for (const wf of WORKFLOWS) {
@@ -78,14 +77,7 @@ for (const wf of WORKFLOWS) {
       content.includes("WIRED") || content.includes("wired"),
       `${wf.name} references WIRED mode [RULE] wiring-mode-three-states`
     );
-    // debug records a fallback-announced line through `wiring-log --auto`; scan has no
-    // fallback at all — an unavailable graph halts it (see the halt test below).
-    if (wf.name !== "scan") {
-      assert.ok(
-        content.includes("fallback-announced"),
-        `${wf.name} references fallback-announced mode [RULE] wiring-mode-three-states`
-      );
-    }
+    // Scan has no fallback at all — an unavailable graph halts it (see the halt test below).
   });
 }
 

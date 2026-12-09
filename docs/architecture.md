@@ -8,9 +8,9 @@ GSD-T is an npm package that adds guardrails to Claude Code. It has no long-runn
 
 - **Slash commands** (`commands/*.md`) — markdown instructions Claude Code follows.
 - **Hook scripts** (`scripts/*.js`) — registered in `~/.claude/settings.json`; they block, rewrite or annotate tool calls.
-- **A CLI** (`bin/gsd-t.js`) — install, update, init, doctor, graph, worktree picking, estimate sheets.
-- **Tools** (`bin/*.cjs`) — the code graph, worktree provisioner, env registry, estimate writer, guards. Copied into each project's `bin/` (and some into `~/.claude/bin/`).
-- **Templates** — the global `CLAUDE.md` block, project scaffolding, the scan and debug Workflow scripts, demo-video and estimate assets.
+- **A CLI** (`bin/gsd-t.js`) — install, update, init, doctor, graph, worktree picking.
+- **Tools** (`bin/*.cjs`) — the code graph, worktree provisioner, env registry, guards. Copied into each project's `bin/` (and some into `~/.claude/bin/`).
+- **Templates** — the global `CLAUDE.md` block, project scaffolding, the scan Workflow script, demo-video assets.
 
 v6 removed the phase pipeline (milestone → partition → plan → execute → verify → wave) and everything that served it. Claude does that work directly; GSD-T enforces the rules around it.
 
@@ -19,12 +19,12 @@ v6 removed the phase pipeline (milestone → partition → plan → execute → 
 ### CLI (`bin/gsd-t.js`)
 
 - Node built-ins only in the CLI itself; the graph needs `better-sqlite3` and `tree-sitter` (+ TypeScript / Python grammars), declared as package dependencies. `install` also installs the SCIP indexers.
-- Subcommands: `install`, `update` (`update-all` is an old alias), `init`, `register`, `status`, `uninstall`, `doctor`, `changelog`, `graph`, `pick-worktree`, `worktrees`, `setup-playwright`, `workflow-path`, `estimate-sheet`, `talk`, plus the tool routes `install-check`, `slice-budget`, `pseudocode-style`, `graph-availability`.
+- Subcommands: `install`, `update` (`update-all` is an old alias), `init`, `register`, `status`, `uninstall`, `doctor`, `changelog`, `graph`, `pick-worktree`, `worktrees`, `setup-playwright`, `workflow-path`, `talk`, plus the tool routes `install-check`, `slice-budget`, `pseudocode-style`, `graph-availability`.
 - `PROJECT_BIN_TOOLS` lists what is copied into every project's `bin/`. `bin/gsd-t-install-check.cjs` parses that array from the source text, so it must keep the `const PROJECT_BIN_TOOLS = [ … ];` shape.
 
 ### Commands (`commands/`)
 
-17 shipped files plus `gsd-t-red-team.md` — run `ls commands/` for the current set. Two are thin Workflow invokers (`gsd-t-scan`, `gsd-t-debug`); the rest are prose procedures. `gsd-t-*.md` files GSD-T once shipped (`RETIRED_V6.commandNames`) are removed from `~/.claude/commands/` on install when the package no longer ships them; any other `gsd-t-*.md` is a user command and is left alone.
+17 shipped files plus `gsd-t-red-team.md` — run `ls commands/` for the current set. One is a thin Workflow invoker (`gsd-t-scan`); the rest are prose procedures. `gsd-t-*.md` files GSD-T once shipped (`RETIRED_V6.commandNames`) are removed from `~/.claude/commands/` on install when the package no longer ships them; any other `gsd-t-*.md` is a user command and is left alone.
 
 ### Hooks (`scripts/`)
 
@@ -65,12 +65,13 @@ The guard hooks run from the installed package path. `update-check` and `auto-ro
 
 ### Workflows (`templates/workflows/`)
 
-Only `gsd-t-scan.workflow.js` and `gsd-t-debug.workflow.js` remain. Command files resolve the absolute path with `gsd-t workflow-path <name>` and call `Workflow({scriptPath, args})`.
+Only `gsd-t-scan.workflow.js` remains. Its command file resolves the absolute path with `gsd-t workflow-path scan` and calls `Workflow({scriptPath, args})`.
 
-**Sandbox invariant:** the Workflow runtime provides only `agent`, `parallel`, `pipeline`, `log`, `phase`, `budget`, `args`; no `require` / `fs` / `path` / `child_process` / `process`, and `args` arrives as a JSON string. Each script parses `args` itself and runs every CLI call inside an `agent()`'s Bash. Lint: `test/m71-workflow-runtime-native-lint.test.js`.
+**Sandbox invariant:** the Workflow runtime provides only `agent`, `parallel`, `pipeline`, `log`, `phase`, `budget`, `args`; no `require` / `fs` / `path` / `child_process` / `process`, and `args` arrives as a JSON string. The script parses `args` itself and runs every CLI call inside an `agent()`'s Bash. Lint: `test/m71-workflow-runtime-native-lint.test.js`.
 
 - **Scan** — preflight → volume probe → graph wiring (index if absent, structural slice) → line-budgeted slices (`bin/gsd-t-slice-budget.cjs`; a failure halts) → deep finder per slice + verify → synthesis (archive prior register, write new one) → consolidation → living docs + dimension files + plain-English companion.
-- **Debug** — graph localize (blast-radius + who-calls) → cycle 1 → cycle 2 (sees cycle 1's failed hypothesis) → `needs-human`. Both cycles run on the session's model. The two-cycle cap is the loop itself. After a fix, touched files are re-indexed.
+
+Debug is not a Workflow: `/gsd-t-debug` is a plain command the session follows itself — reproduce → graph localize (`blast-radius`, `who-calls`, `who-imports`, `body`) → at most two fix cycles → halt and report. The two-cycle cap is the Debugging rule in the global `CLAUDE.md`.
 
 ### Worktrees
 
@@ -89,10 +90,6 @@ Only `gsd-t-scan.workflow.js` and `gsd-t-debug.workflow.js` remain. Command file
 ### Talk
 
 `bin/gsd-t-talk.cjs` — one shared talk program for all sessions, started detached by the SessionStart hook `scripts/gsd-t-talk-start.js` as `--supervise`: a supervisor (`supervisor.json`) runs the worker and restarts it after any crash; a restart has failed when the new worker crashes within 60 s, and after two failed restarts in a row it writes `status.json` `{state: "crashed"}`, notifies via `osascript`, and every crash's stderr goes to `crashes.log` (approved fallback `talk-supervisor-restart`). A local HTTP door on 127.0.0.1 (bearer token, found via `~/.claude/.gsd-t-talk.json`, mode 600) takes `POST /hush` (stop speech, drop the rest of the answer — Claude's work continues; warms the voice) `POST /say {text}`, `POST /stop` (Esc: hush, stop cues, close every conversation silently — transcript `Outcome: stopped`, no summary, no paste) and `POST /state` (`{active, open}` — active while speaking or answering, so the dictation app takes Esc only then). Copies carry `GSDT_TALK_COPY=1`: talk's start hook and the auto-route hook (clock, Reader Contract, wrong-app check) do nothing there, so talk's voice rules are the only reply-style rules the copy sees. A say is routed to the session in tmux's active pane: `tmux display-message -p '#{pane_id}'` matched against Claude Code's own session records (`~/.claude*/sessions/<pid>.json`, `kind: interactive`, `tmux: <session>:@<window>.<pane>`, live pid); none there → 409, spoken. The copy runs under that record's account folder (`CLAUDE_CONFIG_DIR`). The first say starts `claude --print --input-format stream-json --resume <session> --fork-session` read-only (`--tools Read,Grep,Glob,WebSearch,WebFetch --strict-mcp-config --mcp-config {"mcpServers":{}} --no-session-persistence`), with `--replay-user-messages` (a turn is ours only from the echo of our message to its result — a copy's own turns, e.g. the original's queued task notices, are logged, never spoken) and a decision-shaped appended system prompt plus the project's last five talk summaries; later says queue behind a busy turn. Every exchange is appended to `<project>/.gsd-t/talk/<date>-<session>[-n].md`. "We're done, pass it on / ignore" (matched in code) asks the copy for a summary, appends it with the outcome, closes the copy; pass returns `paste` for the dictation app to paste. A speech filter skips the GSD-T header line, tables and code; a speaker queue synthesizes ahead and plays in order (`afplay`). Voices: `bin/gsd-t-talk-kokoro.py` (Kokoro via `uv run`, loaded on first use) or Google Cloud TTS. A failed voice is logged red; it never switches voices. Plan: `.gsd-t/pseudocode/PseudoCode-Talk.md`.
-
-### Estimate sheet writer
-
-`bin/gsd-t-estimate-sheet.cjs` — deterministic writer for Tekyz estimate Google Sheets (`read`, `plan-check`, `write`, `audit`, `size`, plus repair verbs `teammix`, `format`, `phases`, `titles`). The model supplies a JSON plan of judgments; the tool computes formulas, roster split, months, ramp and styling, writes, then audits by reading back. Violations exit 4. Spec: `templates/estimate-sheet-spec.md`; config: `templates/estimate-config.json` (both also copied to `~/.claude/templates/`). Playbook: `templates/playbooks/tekyz-estimation-and-prd-playbook.md`.
 
 ### Demo-video templates
 

@@ -164,7 +164,9 @@ This table is the lint's input. The lint reads it at runtime — adding a row he
 
 | Command File | Workflow File | Role | Structural Verbs Used | Replaces Structural Grep For |
 |---|---|---|---|---|
-| `commands/gsd-t-debug.md` | `templates/workflows/gsd-t-debug.workflow.js` | writer | `blast-radius,who-calls` | grep-reconstructed call-chain for bug localization (READER half) + re-index after fix lands (WRITER half) |
+| `commands/gsd-t-debug.md` | — | writer | `blast-radius,who-calls,who-imports,body` | grep-reconstructed call-chain for bug localization (READER half); the WRITER half is the freshness-on-query guarantee — queries after the fix re-index the changed files |
+
+`/gsd-t-debug` has been a plain command since 2026-12-09: the session follows it directly and there is no debug Workflow script, so its Workflow File cell is `—`.
 
 ### Manifest schema (machine-parsed by the lint)
 
@@ -173,7 +175,7 @@ Each data row (non-header, non-separator, non-placeholder) must have exactly 5 p
 | Column | Type | Description |
 |---|---|---|
 | `command-file` | path | Relative path to the `.md` command file (e.g. `commands/gsd-t-impact.md`) |
-| `workflow-file` | path | Relative path to the `.workflow.js` file (e.g. `templates/workflows/gsd-t-impact.workflow.js`) |
+| `workflow-file` | path | Relative path to the `.workflow.js` file (e.g. `templates/workflows/gsd-t-impact.workflow.js`); `—` when the command has no Workflow |
 | `role` | `reader` or `writer` | Whether the command reads-only (READER pattern) or reads+writes (WRITER pattern) |
 | `structural-verbs` | comma-separated verbs | Which structural verbs the command uses (from §READER Pattern verb list) |
 | `replaces-grep-for` | description | Plain-language description of what structural grep this wiring REPLACES |
@@ -223,6 +225,8 @@ reason codes, classified at ONE producer seam + ONE delegation seam, routed thro
 
 - **Structural readers** (`quick`, `debug`, `phase`): on `ok:false`, classify. ABSENT → build once + re-query;
   still absent → BROKEN. BROKEN → HALT the workflow (`blocked-needs-human`). No grep fallback.
+  (`debug` is a plain command since 2026-12-09: the session builds a missing graph with `gsd-t graph index`
+  and halts on a broken one itself, per `commands/gsd-t-debug.md`.)
 - **Disjointness** (`gsd-t-file-disjointness.cjs`, used by `execute`/`wave` via `gsd-t parallel --dry-run`):
   ABSENT → auto-build once + re-check; BROKEN → HALT fan-out (`gsd-t-parallel.cjs` exits non-zero, refusing an
   unprovable plan) unless the operator passes the announced `--disjointness-fallback=touches-only` escape hatch.

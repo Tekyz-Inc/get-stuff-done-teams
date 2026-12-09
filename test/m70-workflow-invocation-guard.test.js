@@ -18,7 +18,16 @@ const path = require("node:path");
 const CMD_DIR = path.resolve(__dirname, "..", "commands");
 
 // Commands whose body invokes the Workflow tool (must carry the guard).
-const WORKFLOW_COMMANDS = ["scan", "debug"];
+const WORKFLOW_COMMANDS = ["scan"];
+
+// /gsd-t-debug is the opposite case: a plain command the session follows itself.
+// It must not send the session looking for a Workflow that no longer ships.
+test("gsd-t-debug.md is a plain command: no Workflow call, no workflow-path lookup", () => {
+  const body = fs.readFileSync(path.join(CMD_DIR, "gsd-t-debug.md"), "utf8");
+  assert.doesNotMatch(body, /workflow-path/, "does not resolve a workflow path");
+  assert.doesNotMatch(body, /scriptPath|Workflow\(|`Workflow` tool|Workflow tool/, "does not call the Workflow tool");
+  assert.equal(body.trimEnd().split("\n").pop(), "$ARGUMENTS", "the symptom arrives in $ARGUMENTS on the last line");
+});
 
 for (const c of WORKFLOW_COMMANDS) {
   test(`gsd-t-${c}.md carries the do-not-hand-drive Workflow guard`, () => {

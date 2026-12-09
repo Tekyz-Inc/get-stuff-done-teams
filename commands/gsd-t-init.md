@@ -1,291 +1,68 @@
 # GSD-T: Init — Initialize Project
 
-You are setting up a new project (or converting an existing one) to use the GSD-T contract-driven workflow.
+Set up a project for GSD-T. The `gsd-t init` program does the mechanical part; you do the parts that need reading the repo.
 
-## Step 0: Project Directory + Git + GitHub (new projects only)
+## Step 0: New project only — folder, git, GitHub
 
-If `$ARGUMENTS` contains a project name AND the current directory is NOT already a project directory (no `package.json`, `pyproject.toml`, `Cargo.toml`, `src/`, or `CLAUDE.md`), this is a NEW project. Set it up from scratch:
+Do this step only when `$ARGUMENTS` names a project and the current directory is not already one (no `package.json`, `pyproject.toml`, `Cargo.toml`, `src/` or `CLAUDE.md`, and not inside a git repo that has files). Otherwise go to Step 1.
 
-### 0a. Resolve the base projects directory
+1. **Where projects live.** Read `~/.claude/.gsd-t-config` (one `key=value` per line: `projects_dir=…`, `github_org=…`). No `projects_dir` → it has to come from the user; once known, save it there so it is not needed again.
+2. **Create the folder** `{projects_dir}/{project-name}` and work inside it from here on. If it already exists and has files, treat it as an existing project and go to Step 1.
+3. **Git:** `git init`, then `git checkout -b main`.
+4. **GitHub repo**, when `gh auth status` shows `gh` is installed and signed in: `gh repo create {github_org}/{project-name} --private --source=. --push` (leave out `{github_org}/` when no org is configured). Otherwise say the repo was not created and give the command to add a remote later: `git remote add origin {url}`. This is only about creating the repo: pushing uses git's own saved login, so test pushing with `git push --dry-run origin HEAD`, never with `gh auth status`.
 
-Check `~/.claude/.gsd-t-config` for settings:
-```
-# ~/.claude/.gsd-t-config format (one key=value per line):
-projects_dir=/Users/username/projects
-github_org=MyOrg
-```
+## Step 1: Check what exists
 
-- If `projects_dir` is set → use that path
-- If not → ask user: "Where should new projects be created? (e.g., /Users/you/projects)"
-  - Save their answer to `~/.claude/.gsd-t-config` as `projects_dir={path}` so they're never asked again
+- `.gsd-t/` already there → say what it holds and carry on. The program skips every file that exists, so nothing is overwritten. A reset is the user's call; don't delete anything.
+- A legacy `.gsd/` folder → report it. Migrate its state into `.gsd-t/` only when the user asks.
 
-### 0b. Create the project directory
+## Step 2: Run the program
 
 ```bash
-mkdir -p {projects_dir}/{project-name}
-cd {projects_dir}/{project-name}
+gsd-t init {project-name}
 ```
 
-If the directory already exists and has files → treat as an existing project, skip to Step 1.
+It creates `.gsd-t/progress.md` and `.gsd-t/contracts/`, the four living docs in `docs/` (requirements, architecture, workflows, infrastructure), a starter `CLAUDE.md` from the package template, copies the project tools into `bin/`, registers the project in `~/.claude/.gsd-t-projects`, and installs Playwright when the project has a UI and no Playwright yet. Read its output. If it fails, stop and report the error.
 
-### 0c. Initialize git
+## Step 3: Fill in CLAUDE.md
+
+The starter `CLAUDE.md` holds `{PLACEHOLDER}` tokens and comments that say what each section is for. Read the repo — package and config files, the README, existing docs, the current branch — and fill every token.
+
+- Write only what is true of this project and not already in `~/.claude/CLAUDE.md`.
+- Remove a section that has nothing true to say, as its comment instructs. Leave no token, `TBD` or `TODO` behind: a fact the repo cannot answer goes to the user as a question.
+- Keep counts, version numbers and "currently in progress" notes out of it. Those go stale within a week and belong in `.gsd-t/progress.md` or in the code.
+- If `CLAUDE.md` already existed, the program left it alone. Keep the user's wording; add only what is missing and true.
+
+## Step 4: Version
+
+Set `## Version:` in `.gsd-t/progress.md` from the project's own version file: `package.json`, `pyproject.toml`, `Cargo.toml`, `manifest.json` (browser extensions), or whichever file the project's `CLAUDE.md` names. A project with no version yet keeps what the program wrote.
+
+## Step 5: Environments and the CLAUDE.md changelog
 
 ```bash
-git init
-git checkout -b main
-```
-
-### 0d. Create GitHub repo
-
-Check if `gh` CLI is available and authenticated:
-```bash
-gh auth status
-```
-
-- If `gh` is available and authenticated:
-  - Check `~/.claude/.gsd-t-config` for `github_org` setting
-  - If `github_org` is set:
-    ```bash
-    gh repo create {github_org}/{project-name} --private --source=. --push
-    ```
-    Log: "Created GitHub repo: {github_org}/{project-name} (private)"
-  - If `github_org` is NOT set (personal repos):
-    ```bash
-    gh repo create {project-name} --private --source=. --push
-    ```
-    Log: "Created GitHub repo: {user}/{project-name} (private)"
-- If `gh` is not available or not authenticated:
-  Log: "GitHub CLI not available — skipping repo creation. Create manually and run: `git remote add origin {url}`"
-- This is about creating the repo only. Pushing uses git's own saved login (macOS keychain), which works even when `gh`'s token has expired — never call pushing blocked because of `gh auth status`; test with `git push --dry-run origin HEAD`.
-
-### 0e. Continue with init
-
-All subsequent steps run from inside `{projects_dir}/{project-name}`.
-
-**Skip Step 0 entirely if:**
-- No project name in `$ARGUMENTS`, OR
-- Current directory already looks like a project (has code/config files), OR
-- Current directory is already inside a git repo with files
-
-## Step 1: Assess Current State
-
-Check what exists:
-- `CLAUDE.md` — project instructions?
-- `.gsd-t/` — already initialized?
-- `.gsd/` — legacy GSD structure?
-- `docs/` — existing documentation?
-- `src/` — existing code?
-
-### If `.gsd-t/` already exists:
-Report current state and ask if user wants to reset or continue.
-
-### If `.gsd/` exists (legacy GSD):
-Offer to migrate: "Found legacy GSD structure. Want me to migrate to GSD-T?"
-If yes, read `.gsd/` state and create equivalent `.gsd-t/` structure.
-
-## Step 2: Copy Local Settings
-
-1. **Ensure `~/.claude/settings.local` exists**:
-   - If it does NOT exist, create it now with these default permissions:
-     ```json
-     {
-       "permissions": {
-         "allow": [
-           "Edit",
-           "Write",
-           "Bash",
-           "Read",
-           "WebSearch",
-           "WebFetch",
-           "Skill"
-         ]
-       },
-       "outputStyle": "default"
-     }
-     ```
-     After creating it, log: "Created ~/.claude/settings.local with default permissions — update the allow list to match your security preferences."
-
-## Step 3: Create Directory Structure
-
-```
-.gsd-t/
-├── contracts/
-│   └── .gitkeep
-└── progress.md
-```
-
-## Step 5: Initialize Progress File
-
-### Version Detection
-
-Before creating the progress file, determine the starting version:
-
-1. **Check for an existing version** in the project's manifest file (in this priority order):
-   - `package.json` → `version` field
-   - `pyproject.toml` → `[project] version` or `[tool.poetry] version`
-   - `Cargo.toml` → `[package] version`
-   - `setup.py` → `version=` argument
-   - `build.gradle` / `build.gradle.kts` → `version = `
-   - `.version` file → contents as-is
-2. **If a version is found**: Use it as the starting GSD-T version (the project already has its own versioning history).
-3. **If no version is found**: Use `0.1.00` — the standard GSD-T starting point for a brand-new project with no prior releases. The first release resets the patch to `0.1.10` (or bumps minor/major per its scope).
-
-Create `.gsd-t/progress.md`:
-
-```markdown
-# GSD-T Progress
-
-## Project: {name from CLAUDE.md or $ARGUMENTS}
-## Version: {detected version, or 0.1.00}
-## Status: INITIALIZED
-## Date: {today YYYY-MM-DD HH:MM TZ — source from the live `[GSD-T NOW]` signal; never date-only}
-
-## Contracts
-(listed as contracts are written to `.gsd-t/contracts/`)
-
-## Decision Log
-- {date}: Project initialized with GSD-T workflow
-```
-
-## Step 6: Ensure CLAUDE.md Exists
-
-If no `CLAUDE.md`:
-Create a starter template:
-
-```markdown
-# {Project Name}
-
-## Overview
-{Brief project description — fill this in}
-
-## Tech Stack
-{Languages, frameworks, services — fill this in}
-
-## Documentation
-- Requirements: docs/requirements.md
-- Architecture: docs/architecture.md
-- Workflows: docs/workflows.md
-- Infrastructure: docs/infrastructure.md
-
-## Branch Guard
-**Expected branch**: {current branch from `git branch --show-current`}
-
-## Conventions
-- {Coding style, naming patterns — fill this in}
-
-## Workflow Preferences
-<!-- Override global defaults. Delete what you don't need to override. -->
-
-## GSD-T Workflow
-This project uses contract-driven development.
-- State: .gsd-t/progress.md
-- Contracts: .gsd-t/contracts/
-```
-
-If `CLAUDE.md` exists but doesn't reference GSD-T, append the GSD-T section.
-
-## Step 7: Create docs/ if Needed
-
-If no `docs/` directory, create it with all 4 living document templates.
-For each file, skip if it already exists:
-
-```
-docs/
-├── requirements.md    — Functional, technical, and non-functional requirements
-├── architecture.md    — System design, components, data flow, design decisions
-├── workflows.md       — User journeys, technical processes, API flows
-└── infrastructure.md  — Dev setup, DB commands, cloud provisioning, deployment, credentials
-```
-
-These are the living documents that persist across milestones and keep institutional knowledge alive. The `infrastructure.md` is especially important — it captures the exact commands for provisioning cloud resources, setting up databases, managing secrets, and deploying, so this knowledge doesn't get lost between sessions.
-
-The `infrastructure.md` template ships with a marker-delimited `## Environments` table (`<!-- gsd-t-env-registry:start -->` / `:end`) — the committed, **secret-free** connection registry. It is created empty by init and populated by the two triggers:
-- **Greenfield (record-at-create):** whenever this project later BUILDS/PROVISIONS/CONFIGURES an environment (a local test DB, a remote server, credentials, or hands the user setup instructions), record the map row in the SAME pass:
-  `node bin/gsd-t-env-registry.cjs record '{"projectDir":".","scope":"local","kind":"postgres","host":"localhost","port":"5432","name":"appdb","authMethod":"password","secretVault":"local (.env)","secretEnvVarName":"DATABASE_URL","fetchCommand":"read $DATABASE_URL from .env","connectCommand":"psql \"$DATABASE_URL\""}'`
-  Records only the MAP + vault pointer + env-var NAME + fetch/connect commands — **never a secret VALUE** (a literal password/token in a command is REJECTED). `scope=prod` defaults `read-only=YES`.
-- Also run `node bin/gsd-t-env-registry.cjs ensure-gitignore .` so `.env` is gitignored (auto-add + report; secret-leak precheck).
-
-## Step 8: Ensure README.md Exists
-
-If no `README.md` exists, create one with:
-- Project name and brief description
-- Tech stack summary
-- Getting started / setup instructions (from existing configs or placeholder)
-- Link to `docs/` for detailed documentation
-
-If `README.md` exists, leave it as-is — don't overwrite user content during init.
-
-## Step 9: Map Existing Codebase (if code exists)
-
-If there's existing source code:
-1. Scan the codebase structure
-2. Identify natural domain boundaries based on file organization
-3. Note existing patterns and conventions
-4. Add findings to CLAUDE.md
-5. Log in progress.md: "Existing codebase analyzed — {summary}"
-
-## Step 10: Document Ripple
-
-After initialization, verify all created documentation is consistent:
-
-### Always update:
-1. **`.gsd-t/progress.md`** — Already created in Step 5, verify it's complete
-2. **`CLAUDE.md`** — Already handled in Step 6, verify GSD-T section is present and references all docs
-
-### Check if affected:
-3. **`docs/requirements.md`** — If existing code was scanned (Step 9), verify requirements doc reflects discovered functionality
-4. **`docs/architecture.md`** — If existing code was scanned, verify architecture doc reflects the actual system structure
-5. **`README.md`** — Already handled in Step 8, verify it links to docs/ and reflects project state
-
-### Skip what's not affected — init creates docs, so most ripple is about consistency verification.
-
-## Step 11: Playwright Setup
-
-`gsd-t init` runs this step in code. The `bin/gsd-t.js init` flow calls `installPlaywright(projectDir)` from `bin/playwright-bootstrap.cjs` automatically when `hasUI(projectDir) && !hasPlaywright(projectDir)`. See `.gsd-t/contracts/playwright-bootstrap-contract.md`.
-
-The installer:
-1. Detects the package manager via `detectPackageManager(projectDir)` (`pnpm-lock.yaml` → `pnpm`; `yarn.lock` → `yarn`; `bun.lockb` → `bun`; default `npm`).
-2. Installs `@playwright/test` as a devDependency + `npx playwright install chromium`.
-3. Writes `playwright.config.ts` (testDir `./e2e`, chromium project) idempotently — does NOT overwrite an existing config.
-4. Creates `e2e/__placeholder.spec.ts` (empty `test.skip`) when `e2e/` is absent or empty.
-
-When not running through `bin/gsd-t.js init`, install it by hand:
-- bun: `bun add -d @playwright/test && bunx playwright install chromium`
-- npm: `npm install -D @playwright/test && npx playwright install chromium`
-- yarn: `yarn add -D @playwright/test && yarn playwright install chromium`
-- pnpm: `pnpm add -D @playwright/test && pnpm exec playwright install chromium`
-
-Operator overrides: `gsd-t setup-playwright [path]` (explicit single-project install) or `gsd-t doctor --install-playwright`.
-
-## Step 11.6: CLAUDE.md Changelog Scaffold
-
-Scaffold the CLAUDE.md changelog file if it doesn't exist:
-
-```bash
+node bin/gsd-t-env-registry.cjs ensure-gitignore .
 node bin/gsd-t-claude-md-changelog.cjs scaffold .
 ```
 
-This creates `CLAUDE.md updates.md` — an append-only log of CLAUDE.md changes. The file tracks:
-- Rewrites (via `/gsd-t-init-scan-setup` Step 5)
-- Updates (user-directed edits)
-- External changes (modifications outside GSD-T sessions)
+The first makes sure `.env` is git-ignored. The second creates `CLAUDE.md updates.md`, the append-only log of changes to `CLAUDE.md`.
 
-## Step 12: Test Verification
+`docs/infrastructure.md` ships with an empty `## Environments` table. Whenever the project later builds, provisions or configures an environment, record its row in the same pass with `node bin/gsd-t-env-registry.cjs record …`, as the Environments Registry rule in `~/.claude/CLAUDE.md` describes: the map, the vault pointer and the env-var name, never a secret value.
 
-After initialization:
+## Step 6: README
 
-1. **If existing code with tests**: Run the full test suite to establish a baseline. Document results in `.gsd-t/progress.md`
-2. **If existing code without tests**: Playwright is now set up (Step 11) — note that a unit test framework should be added with the first feature work
-3. **If greenfield**: Playwright is ready. Note that unit test infrastructure should be added with the first feature work
-4. **Verify init outputs**: Confirm all created files exist and are non-empty
+No `README.md` → create one: project name, a short description, the stack, how to get started, and a link to `docs/`. An existing README stays as it is.
 
-## Step 13: Report
+## Step 7: Existing code
 
-Tell the user:
-1. What was created
-2. What they should fill in (CLAUDE.md details, requirements)
-3. Recommended next step:
-   - New project: "Fill in docs/requirements.md, then start building"
-   - Existing code: "Run /gsd-t-scan for a deep codebase analysis"
+If the project already has code:
+
+1. Build the code graph: `gsd-t graph index`, then confirm `gsd-t graph status` reports the index. Anything else → stop and report it.
+2. Run the existing test suite once and record the result in the Decision Log of `.gsd-t/progress.md` as the baseline.
+
+For a deep analysis of the code, the next step is `/gsd-t-scan`.
+
+## Step 8: Report
+
+Tell the user what was created, what was skipped because it already existed, what is left for them (questions from Step 3, the requirements doc), and the next step: fill in `docs/requirements.md` for a new project, or `/gsd-t-scan` for existing code.
 
 $ARGUMENTS

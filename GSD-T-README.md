@@ -39,7 +39,6 @@ Reach for a command when the work calls for it:
 | New codebase, or a health check on an old one | `/gsd-t-scan` |
 | Stopping mid-task | `/gsd-t-pause`, later `/gsd-t-resume` |
 | Client wants a walkthrough video | `/gsd-t-demo-videos` |
-| Client wants a price | `/gsd-t-estimate`, `/gsd-t-estimate-rescale` |
 | Ship a GSD-T release (this repo) | `/cpua` |
 
 ## 3. The architect pass
@@ -52,7 +51,7 @@ Reach for a command when the work calls for it:
 
 ## 5. Debugging
 
-`/gsd-t-debug "<symptom>"` runs a workflow: localize the failure with the graph, then up to two fix cycles (the second sees the first's failed hypothesis). Still failing after two → it stops and hands back to you with what was tried. It never loops a third time.
+`/gsd-t-debug "<symptom>"` has the session reproduce the failure, localize it with the graph, then run up to two fix cycles (the second needs a different hypothesis, or a reason the first fix was incomplete). Still failing after two → it stops and hands back to you with what was tried. It never loops a third time.
 
 ## 6. Scanning
 
@@ -93,10 +92,6 @@ Connection details for staging, prod and external services live in the `## Envir
 ## 10. Demo videos
 
 `/gsd-t-demo-videos` turns a running app into narrated walkthroughs. It copies the templates from `templates/demo-videos/` into the project, writes a Playwright spec and narration lines per walkthrough, voices them with a fixed Google Cloud TTS voice, and muxes, trims and checks each clip. Narration drives the timing.
-
-## 11. Estimates
-
-`/gsd-t-estimate` builds a Tekyz estimate sheet (T-shirt sizes, team mix, technology stack) in Google Sheets. `/gsd-t-estimate-rescale` re-prices an existing one on the AI-assisted scale. Claude supplies the judgment; `gsd-t estimate-sheet` writes the sheet and audits it by reading it back.
 
 ## 12. Pause and resume
 

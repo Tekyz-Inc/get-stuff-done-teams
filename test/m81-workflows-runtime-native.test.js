@@ -13,8 +13,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const WF_DIR = path.resolve(__dirname, "..", "templates", "workflows");
-// v6: only scan + debug ship.
-const ALL_WORKFLOWS = ["gsd-t-scan", "gsd-t-debug"].map((n) => `${n}.workflow.js`);
+// Only scan ships (debug became a plain command on 2026-12-09).
+const ALL_WORKFLOWS = ["gsd-t-scan"].map((n) => `${n}.workflow.js`);
 
 function read(f) { return fs.readFileSync(path.join(WF_DIR, f), "utf8"); }
 // Strip line comments so assertions test EXECUTABLE code, not the M81 explanatory
@@ -37,15 +37,11 @@ test("every workflow parses args as a JSON string (the runtime passes args strin
   }
 });
 
-test("debug defines the inline runtime-native CLI helper, not _lib delegation", () => {
-  // scan never used _lib helpers; the 7 others replaced lib.runPreflight/etc with inline
-  // async functions that call agent()-wrapped Bash. Assert the helper + the call shape.
-  const NEEDS_CLI = ["gsd-t-debug"]
-    .map((n) => `${n}.workflow.js`);
-  for (const f of NEEDS_CLI) {
-    const c = code(f);
-    assert.match(c, /async function runCli\(/, `${f} must define the runtime-native runCli helper`);
-    assert.doesNotMatch(c, /\blib\.\w+\(/, `${f} must not call lib.* (orchestrator spawnSync) anymore`);
+test("no workflow calls lib.* (the orchestrator-side helpers the sandbox cannot load)", () => {
+  // The workflows that used _lib helpers replaced lib.runPreflight/etc with inline async
+  // functions that call agent()-wrapped Bash. Debug, the last of them, is now a plain command.
+  for (const f of ALL_WORKFLOWS) {
+    assert.doesNotMatch(code(f), /\blib\.\w+\(/, `${f} must not call lib.* (orchestrator spawnSync)`);
   }
 });
 

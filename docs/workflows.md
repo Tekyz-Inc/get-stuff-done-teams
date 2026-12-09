@@ -26,11 +26,13 @@
 
 ### Debug
 
-1. `/gsd-t-debug "<symptom>"` resolves `gsd-t workflow-path debug` and calls the Workflow.
-2. Graph localize: blast-radius + who-calls for the failing area. Graph unavailable → halt with "fix it (gsd-t graph status)"; no grep fallback.
-3. Cycle 1: diagnose → hypothesis → fix → test.
-4. Cycle 2 (only if cycle 1 failed): sees cycle 1's failed hypothesis.
-5. Still failing → exit `needs-human` with what was tried. Touched files are re-indexed after a fix.
+1. `/gsd-t-debug "<symptom>"` is a plain command: the session follows its steps itself, with no Workflow.
+2. Reproduce: run the failing test or trigger the error and capture the output. No reproduction → stop and say what was tried.
+3. Graph localize: `blast-radius`, `who-calls`, `who-imports`, `body` for the failing area. Missing graph → `gsd-t graph index`; broken graph → halt and say so; no grep fallback.
+4. Cycle 1: one root-cause hypothesis → smallest fix → rerun the reproduction and the affected tests.
+5. Cycle 2 (only if cycle 1 failed): a different hypothesis, or why the first fix was incomplete.
+6. Still failing → halt: report the symptom, both hypotheses, what each fix changed and why it failed, and what to check next. No third cycle.
+7. Fixed → affected suite (and E2E if the project has it), a regression test if none covered the bug, commit, Decision Log line.
 
 ### Scan
 
@@ -62,13 +64,6 @@
 1. `/gsd-t-demo-videos` checks prerequisites (fixed-voice TTS, auto-editor, Playwright project pinned to 1440×900).
 2. Copies `templates/demo-videos/` into the project, writes a spec + narration lines per walkthrough.
 3. Voices lines (one sentence per request, cached), records, trims, muxes, normalises loudness, checks; re-renders until the checks pass.
-
-### Estimates
-
-1. `/gsd-t-estimate` reads the source documents and the target sheet (`gsd-t estimate-sheet read`).
-2. Claude writes a JSON plan of judgments; `plan-check` validates it and prints the roster it would write.
-3. `write` creates T-Shirt, Team Mix and Tech Stack, then `audit` reads back against the spec. Any violation halts.
-4. `/gsd-t-estimate-rescale` re-prices an existing sheet on the AI-assisted scale into `(Rescale)` tabs.
 
 ## Technical Workflows
 

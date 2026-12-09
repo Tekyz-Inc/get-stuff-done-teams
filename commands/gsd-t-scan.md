@@ -94,8 +94,4 @@ The scan Workflow updates ALL of these deterministically (no manual follow-on):
 
 The scan does not commit — its documents stay uncommitted for the user to review and commit with everything else. The lead agent should still add a `.gsd-t/progress.md` Decision Log entry with the scan summary stats.
 
-## Next Up
-
-`/gsd-t-estimate` — size the findings for a client (optional).
-
 $ARGUMENTS

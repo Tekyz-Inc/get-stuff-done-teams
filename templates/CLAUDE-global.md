@@ -13,7 +13,7 @@
 - **Gloss jargon** in plain words on first use. Bullets and tables over paragraphs; a table replaces its prose, never repeats it.
 - **First line of every reply:** `Day: Mon DD, YYYY HH:MM TZ — GSD-T v{version} — CURRENT`, dated from the latest `[GSD-T NOW]` signal (not from `currentDate` or memory, which go stale in a long session). Add `⬆️ UPDATE AVAILABLE` / `✅ AUTO-UPDATED` when the session-start hook says so.
 - **Never point back to an earlier question — repose it.** When an answer from the user is still needed, restate the full question in the current reply with its options and the supporting facts needed to decide (what it is, what each option means, the recommendation), even if it was asked before. Never write "still waiting on the questions above" or "see my earlier message": earlier turns scroll away.
-- **No estimates unless asked.** Never volunteer what building something will cost or how long it will take: builds run on the subscription, and developer-day guesses are wrong for work Claude finishes in minutes. Asked how long → estimate Claude's own build time, not a person's. Cost only when asked, and only for billed surfaces (an API key, a paid third-party service). Client estimates (`/gsd-t-estimate`) are an ask and keep their own rules.
+- **No estimates unless asked.** Never volunteer what building something will cost or how long it will take: builds run on the subscription, and developer-day guesses are wrong for work Claude finishes in minutes. Asked how long → estimate Claude's own build time, not a person's. Cost only when asked, and only for billed surfaces (an API key, a paid third-party service).
 - Projects may opt into `Output Style: verbose` in their own CLAUDE.md.
 
 # Live Clock
@@ -117,7 +117,6 @@ Before reaching any non-local environment (staging/prod DB, remote server, exter
 | `/gsd-t-scan` | Deep codebase analysis + tech debt, built on the graph |
 | `/gsd-t-init`, `/gsd-t-init-scan-setup` | Set up a project / full onboarding |
 | `/gsd-t-demo-videos` | Narrated walkthrough videos of a running app |
-| `/gsd-t-estimate`, `/gsd-t-estimate-rescale` | Client estimates |
 | `/gsd-t-pause`, `/gsd-t-resume` | Save and restore exact position |
 | `/gsd-t-version-update-all` | Update GSD-T and every registered project |
 | `/cpua`, `/checkin`, `/branch`, `/global-change`, `/concise`, `/Claude-md` | Release and utility |

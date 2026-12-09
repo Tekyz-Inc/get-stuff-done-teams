@@ -7,6 +7,8 @@
  * [RULE] debug-reader-and-writer-both
  *
  * v6: execute/wave/quick/test-sync/design-build were cut; debug is the one writer.
+ * 2026-12-09: debug is a plain command (no Workflow script); its manifest row has no
+ * workflow file, and the workflow assertions now read the command text.
  *
  * Design (manifest-driven, T0 owns this file):
  *   Reads the d8 consumer manifest and for each WRITER-role row asserts:
@@ -245,34 +247,43 @@ test("[RULE debug-reader-and-writer-both] debug command documents BOTH reader (b
   assert.ok(hasWriter, "debug command must reference re-index after fix (WRITER half) [RULE debug-reader-and-writer-both]");
 });
 
-test("[RULE debug-reader-and-writer-both] debug workflow has graph query for localization + fail-loud + no grep fallback", () => {
-  const text = readFile("templates/workflows/gsd-t-debug.workflow.js");
-  assert.ok(text, "templates/workflows/gsd-t-debug.workflow.js must exist");
-  // READER half in workflow
-  const hasReader =
-    text.includes("blast-radius") || text.includes("who-calls") ||
-    text.includes("graph") || text.includes("READER") ||
-    text.includes("queryStructural");
-  assert.ok(hasReader, "debug workflow must direct a graph query for call-chain localization (READER half)");
-  // WRITER half in workflow: re-index after fix
-  const hasWriter =
-    text.includes("re-index") || text.includes("reindex") ||
-    text.includes("freshness") || text.includes("WRITER") ||
-    text.includes("touched") || text.includes("re-indexes");
-  assert.ok(hasWriter, "debug workflow must direct a re-index after fix lands (WRITER half)");
-  // Fail-loud
-  const hasFailLoud =
-    text.includes("graph-unavailable") || text.includes("graph unavailable") ||
-    text.includes("FAIL LOUD") || text.includes("fail loud");
-  assert.ok(hasFailLoud, "debug workflow must fail loud on graph-unavailable");
-  // No structural grep fallback
-  const fallback = detectStructuralGrepFallback(text);
-  assert.equal(fallback, null, `debug workflow must NOT have a structural-grep fallback — found: ${fallback}`);
-  // Existing debug-loop logic must NOT be disrupted (additive)
-  assert.ok(
-    text.includes("cycle") || text.includes("Cycle"),
-    "debug workflow must preserve existing debug-cycle logic (additive — Destructive Action Guard)"
-  );
+// The debug Workflow was replaced by a plain command on 2026-12-09. What its test asserted
+// about the workflow script — graph localization, loud failure, no grep fallback, the
+// two-cycle loop — is asserted here against the command the session now follows.
+test("[RULE debug-reader-and-writer-both] debug command: graph localization + loud halt + no grep fallback + two-cycle cap", () => {
+  assert.equal(readFile("templates/workflows/gsd-t-debug.workflow.js"), null, "the debug workflow script no longer ships");
+  const text = readFile("commands/gsd-t-debug.md");
+  assert.ok(text, "commands/gsd-t-debug.md must exist");
+  const lower = text.toLowerCase();
+
+  // Reproduce before fixing, and stop when there is no reproduction.
+  const repro = lower.indexOf("reproduce");
+  const firstFix = lower.indexOf("## step 3");
+  assert.ok(repro !== -1 && firstFix !== -1 && repro < firstFix, "reproduction comes before the fix step");
+  assert.match(lower, /cannot reproduce[^.]*,\s*stop|no reproduction[^.]*stop/, "no reproduction → stop");
+
+  // READER half: every graph verb the command names is one the CLI routes.
+  const cli = readFile("bin/gsd-t.js");
+  for (const verb of ["blast-radius", "who-calls", "who-imports", "body"]) {
+    assert.ok(text.includes(`gsd-t graph ${verb} `), `debug command localizes with gsd-t graph ${verb}`);
+    assert.ok(cli.includes(`case "${verb}":`), `gsd-t graph ${verb} exists in the CLI`);
+  }
+
+  // Missing graph is built; broken graph halts loudly; no structural grep in its place.
+  assert.ok(text.includes("gsd-t graph index"), "a missing graph is built with gsd-t graph index");
+  assert.match(lower, /broken[^.]*\bhalt\b/, "a broken graph halts");
+  assert.equal(detectStructuralGrepFallback(text), null, "debug command must NOT have a structural-grep fallback");
+  assert.doesNotMatch(lower, /(fall\s*back|fallback) to grep|grep (as a )?fallback/, "grep is never offered as a fallback");
+
+  // At most two cycles, the second with a new hypothesis, then a halt with a report.
+  assert.match(lower, /at most two (fix )?cycles/, "the cap is two fix cycles");
+  assert.match(lower, /different hypothesis/, "cycle 2 needs a different hypothesis (or why the first fix was incomplete)");
+  assert.match(lower, /after two failed cycles[^\n]*halt/, "two failed cycles → halt");
+  assert.match(lower, /third cycle/, "a third cycle is ruled out");
+  const haltStep = text.split(/^## /m).find((s) => /two failed cycles/i.test(s.split("\n")[0])) || "";
+  for (const item of [/symptom/i, /both hypotheses/i, /why it failed/i, /check next/i]) {
+    assert.match(haltStep, item, `the halt report covers ${item}`);
+  }
 });
 
 // ─── T3: /quick — writer ─────────────────────────────────────────────────────

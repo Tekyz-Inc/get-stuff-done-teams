@@ -582,6 +582,9 @@ const RETIRED_V6 = {
   // ~/.claude/templates — the design templates v5's installSharedTemplates()
   // copied there. Headers verified stable across every version in history.
   templates: {
+    // v6.10.10 — the estimate commands and their sheet writer were retired.
+    "estimate-sheet-spec.md": ["# Tekyz Estimate Sheet — Structure & Formatting Spec"],
+    "estimate-config.json": ["Optional config for /gsd-t-estimate. Copy to .gsd-t/estimate-config.json and edit."],
     "design-chart-taxonomy.md": ["# Design Chart & Atom Taxonomy (Closed Set)"],
     "element-contract.md": ["Atomic visual unit. One contract per visual variant"],
     "widget-contract.md": ["Composition of elements + data binding + layout. Widgets SELECT and POSITION elements"],
@@ -591,6 +594,8 @@ const RETIRED_V6 = {
   },
   // Project bin/ (stray sweep in copyBinToolsToProject) AND ~/.claude/bin.
   bin: {
+    // v6.10.10 — retired with /gsd-t-estimate and /gsd-t-estimate-rescale.
+    "gsd-t-estimate-sheet.cjs": ["gsd-t-estimate-sheet — the deterministic writer for Tekyz estimate sheets."],
     "archive-progress.cjs": ["node bin/archive-progress.js --per-archive 20     # override \"entries per archive\" (default 20)"],
     "cli-preflight-checks/branch-guard.cjs": ["branch-guard — verify current git branch matches CLAUDE.md \"Expected branch\" rule."],
     "cli-preflight-checks/contracts-stable.cjs": ["contracts are expected pre-execute. After execute starts, they should all be STABLE."],
@@ -1162,9 +1167,6 @@ const GLOBAL_BIN_TOOLS = [
   // M108 — Install self-check, run by the SessionStart hook and by
   // `gsd-t install-check`.
   "gsd-t-install-check.cjs",
-  // v5.20.10 — deterministic Tekyz estimate-sheet writer + read-back audit
-  // (`gsd-t estimate-sheet`). In BOTH lists ([[project_global_bin_propagation_gap]]).
-  "gsd-t-estimate-sheet.cjs",
 ];
 
 function installGlobalBinTools() {
@@ -1232,10 +1234,7 @@ function installScipIndexers() {
 // Terminal-2 workers should find these at ~/.claude/templates/ without hunting
 // through npx caches. Keep this list tight — only templates that commands cite
 // via absolute path belong here.
-const SHARED_TEMPLATES = [
-  "estimate-config.json",
-  "estimate-sheet-spec.md",
-];
+const SHARED_TEMPLATES = [];
 
 function installSharedTemplates() {
   ensureDir(CLAUDE_TEMPLATES_DIR, CLAUDE_DIR);
@@ -2446,8 +2445,7 @@ const PROJECT_BIN_TOOLS = [
   "gsd-t-claude-md-changelog.cjs",
   // PseudoCode §1.1 flow-line STYLE gate (`gsd-t pseudocode-style`).
   "gsd-t-pseudocode-style.cjs",
-  // M94/M95 — code-graph runtime. The wired consumers (scan, debug, the
-  // intercept hooks) look for `bin/gsd-t-graph-query-cli.cjs` IN THE PROJECT.
+  // M94/M95 — code-graph runtime. The scan workflow looks for `bin/gsd-t-graph-query-cli.cjs` IN THE PROJECT.
   // Propagating the query CLI plus its require-chain (indexer, freshness,
   // edge-extract, SCIP upgrade + reader) is what makes a project graph-aware.
   // [[project_code_graph_universal_consumer]] [[feedback_graph_is_architectural_anchor]]
@@ -2463,14 +2461,11 @@ const PROJECT_BIN_TOOLS = [
   // M96 — multi-location resolver for the store engine (better-sqlite3).
   "gsd-t-require-store.cjs",
   // Broken-Graph-Halts — the ONE shared availability classifier (ABSENT vs
-  // BROKEN). The sandboxed scan + debug workflows invoke it via Bash.
+  // BROKEN). The sandboxed scan workflow invokes it via Bash.
   "gsd-t-graph-availability.cjs",
   // M102 — Environment Registry + the shared marker-block doc-writer it
   // `require`s at load. BOTH must ship or the registry throws.
   "gsd-t-doc-marker.cjs", "gsd-t-env-registry.cjs",
-  // v5.20.10 — deterministic Tekyz estimate-sheet writer + read-back audit
-  // (`gsd-t estimate-sheet`). In BOTH lists ([[project_global_bin_propagation_gap]]).
-  "gsd-t-estimate-sheet.cjs",
 ];
 
 // Files that older versions of this installer copied into project bin/ but
@@ -3266,8 +3261,7 @@ function showHelp() {
   log(`  ${CYAN}link-config-dir${RESET}     Share this setup with another Claude config dir (second account)`);
   log(`  ${CYAN}directives-scan${RESET}     List directive files that still name retired GSD-T commands`);
   log(`  ${CYAN}setup-playwright${RESET}    Install Playwright into a project`);
-  log(`  ${CYAN}workflow-path${RESET}       Print the absolute path of a workflow (scan, debug)`);
-  log(`  ${CYAN}estimate-sheet${RESET}      Read / write / audit a Tekyz estimate sheet`);
+  log(`  ${CYAN}workflow-path${RESET}       Print the absolute path of a workflow (scan)`);
   log(`  ${CYAN}talk${RESET}                Spoken conversations with your sessions (status, stop)`);
   log(`  ${CYAN}help${RESET}                Show this help\n`);
   log(`${BOLD}Examples:${RESET}`);
@@ -3551,18 +3545,10 @@ if (require.main === module) {
       process.stdout.write(file + "\n");
       process.exit(0);
     }
-    case "estimate-sheet": {
-      // v5.20.10 — deterministic Tekyz estimate-sheet writer + audit
-      // (`gsd-t estimate-sheet read|plan-check|write|audit --sheet <id>`).
-      const { spawnSync } = require("child_process");
-      const js = path.join(__dirname, "gsd-t-estimate-sheet.cjs");
-      const res = spawnSync(process.execPath, [js, ...args.slice(1)], { stdio: "inherit" });
-      process.exit(res.status == null ? 1 : res.status);
-    }
     case "graph-availability": {
       // `gsd-t graph-availability classify <reason> [detail]` — the ONE shared
-      // graph-failure classifier (ABSENT → build, BROKEN → halt). The scan and
-      // debug workflows use this when a project has no local bin copy.
+      // graph-failure classifier (ABSENT → build, BROKEN → halt). The scan
+      // workflow uses this when a project has no local bin copy.
       const { spawnSync } = require("child_process");
       const js = path.join(__dirname, "gsd-t-graph-availability.cjs");
       if (!fs.existsSync(js)) {
