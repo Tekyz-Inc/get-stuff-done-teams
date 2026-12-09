@@ -1,80 +1,58 @@
-# GSD-T: Debug — Systematic Debugging with Contract Awareness
+# GSD-T: Debug — Reproduce, Localize, Fix in Two Cycles
 
-> **Invoke the Workflow tool; don't run the stages by hand.** Resolve the path with `gsd-t workflow-path debug` and call `Workflow` as the steps below say. A hand-driven run skips the deterministic stages and gives an incomplete result. The prose below describes what the Workflow does; it is background, not steps for you.
+Debug the failing test or runtime error described at the end of this file. You do the work yourself, in this session. The limit is two fix cycles, per the Debugging rule in `~/.claude/CLAUDE.md`: after two failed cycles on the same symptom you stop patching, re-examine the premise and report what was tried.
 
+Work inside the project folder the user named. If they named none, that is the current project.
 
-You are the lead agent. Debug a failing test or runtime error by invoking the packaged debug Workflow. Its absolute path comes from `gsd-t workflow-path debug`; the script ships inside the installed package, so a relative `templates/workflows/…` path does not resolve from a project.
+## Step 1: Reproduce
 
-## What this command does
+Run the failing test or trigger the error, and capture the output: the command, the error text and the stack trace.
 
-A deterministic 2-cycle Workflow, per the Debugging rule in `~/.claude/CLAUDE.md` (two failed fix cycles on the same symptom, then HALT):
+If you cannot reproduce it, stop. Report what you ran and what happened instead. Do not fix a failure you have not seen.
 
-```
-graph localize → Cycle 1 (diagnose → hypothesis → fix → test → report)
-                 → Cycle 2 (only if Cycle 1 didn't resolve; sees Cycle 1's failed hypothesis)
-                 → exit "needs-human" if both cycles exhausted
-```
+## Step 2: Localize with the code graph
 
-## Step 1: Read the current milestone state
+Answer structural questions with the graph, not with grep:
 
-Read `.gsd-t/progress.md`. Note any failing tests or runtime errors in the Decision Log.
+- `gsd-t graph blast-radius <file>` — what the failing file reaches and what depends on it
+- `gsd-t graph who-calls <symbol>` — the callers of the failing function
+- `gsd-t graph who-imports <file>` — the files that import it
+- `gsd-t graph body <fn>` — the function's source, with its imports and callers
 
-## Step 2: Invoke the debug Workflow
+If the graph is missing, build it with `gsd-t graph index` and run the query again. If it is broken (the build fails, or queries still fail after it), halt and say so, with the error; `gsd-t graph status` shows its state. Do not grep for callers or imports in its place.
 
-Call the `Workflow` tool with:
+Grep is for text the graph does not index: error strings, config, `.md`, `.json`, `.sql`.
 
-```js
-{
-  // Resolve the ABSOLUTE path FIRST via Bash: `gsd-t workflow-path debug` (the
-  // workflow ships in the installed @tekyzinc/gsd-t package, not this project — a
-  // bare relative path only resolves from the GSD-T source repo). Use its stdout here:
-  scriptPath: "<absolute path printed by `gsd-t workflow-path debug`>",
-  args: {
-    // Name the failing file by its path from the project root: the workflow takes
-    // the first file path in the symptom as its graph target, and HALTS
-    // (reason "symptom-names-no-file") when the symptom names none.
-    symptom: "test/foo.test.js 'the test name' fails with <error> — one sentence",
-    projectDir: ".",
-  }
-}
-```
+## Step 3: Fix, in at most two cycles
 
-The Workflow runs up to 2 cycles. Cycle 2 receives Cycle 1's failed hypothesis to prevent re-trying the same approach.
+Each cycle:
 
-## Step 3: Interpret the result
+1. State one root-cause hypothesis.
+2. Make the smallest fix that follows from that hypothesis.
+3. Rerun the reproduction from Step 1 and the tests the change affects.
 
-```js
-{
-  status: "complete" | "needs-human" | "blocked-needs-human",
-  cyclesUsed: 1 | 2,
-  finalResult: {
-    resolved: boolean,
-    rootCause: string,
-    filesEdited: [...],
-    testRunResult: { pass, fail },
-    nextStepsIfNotResolved: string
-  }
-}
-```
+If cycle 1 does not fix it, cycle 2 needs either a different hypothesis or an explanation of why the first fix was incomplete. Do not retry the same idea.
 
-- `complete` → report the root cause, the files edited, and the test result.
-- `blocked-needs-human` → the graph is broken; show the halt message (fix with `gsd-t graph status`).
-- `needs-human` → present root-cause hypothesis + nextStepsIfNotResolved to the user. Do NOT spawn a third cycle; the Debugging rule halts after two.
+A graph query re-indexes changed files before it answers, so queries after an edit reflect the fix.
 
-## Graph-Enhanced Debugging — Reader + Writer Pattern
+## Step 4: After two failed cycles, halt
 
-Debug applies the **WRITER pattern** from `graph-consumer-wiring-contract.md`:
+Stop patching and re-examine the premise. Report:
 
-**READER half (localization):** Before the fix agent reasons over code, the debug workflow queries `blast-radius` and `who-calls` to localize the bug's call chain — which callers reach the failing function, what is downstream of the changed symbol. This replaces grep-reconstructed call-chain discovery. The structural slice is injected into the debug agent's context.
+- the symptom, with the reproduction output
+- both hypotheses
+- what each fix changed and why it failed
+- what to check next
 
-**WRITER half (re-index after fix):** After the fix lands, the workflow triggers a re-index of the edited files so downstream graph queries see fresh edges (`graph-freshness-contract.md` D4 surface — `freshness_check_on_query` over the touched set). `[RULE] debug-reader-and-writer-both`.
+Do not start a third cycle.
 
-**BUILD-THEN-QUERY on graph-absent:** On `{ok:false, reason:"graph-unavailable"}` the debug workflow **builds the index right then** (`gsd-t graph index`) and re-runs the localization query. It does NOT fall back to grep for the structural question, and it does NOT skip the query. Only a **failed build** halts the graph-query step, with the build's own stderr surfaced. The existing debug-loop logic (2-cycle cap) is NOT disrupted — the graph query is additive, injected before the fix agent receives context. `[RULE] graph-absent-builds-not-degrades`.
+## Step 5: When it is fixed
 
-## Document Ripple
+1. Run the affected test suite, and the E2E suite if the project has one.
+2. If no existing test covered the bug, add a regression test.
+3. Commit per the project's rules.
+4. If the project keeps `.gsd-t/progress.md`, add a Decision Log line with the root cause and the fix.
 
-- `.gsd-t/progress.md` — Decision Log entry per cycle with hypothesis + resolution
+Report the root cause, the files changed and the test results.
 
-## Next Up
-
-Re-run the failing test on resolution, OR human review on `needs-human`.
+$ARGUMENTS

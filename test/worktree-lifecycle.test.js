@@ -48,6 +48,35 @@ function mkRepo() {
   return { root, repo, rm: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
+test('registry base: a repo whose remote main line is master gets master, not a hard-coded main', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gsdt-wtlc-master-')));
+  try {
+    const repo = path.join(root, 'repo');
+    git(root, ['init', '-q', '--bare', 'origin.git']);
+    git(root, ['init', '-q', '-b', 'master', 'repo']);
+    git(repo, ['config', 'user.email', 't@t']);
+    git(repo, ['config', 'user.name', 't']);
+    fs.mkdirSync(path.join(repo, '.gsd-t'));
+    commit(repo, 'README');
+    git(repo, ['remote', 'add', 'origin', path.join(root, 'origin.git')]);
+    git(repo, ['push', '-q', '-u', 'origin', 'master']);
+    git(repo, ['remote', 'set-head', 'origin', 'master']);
+    assert.equal(lc.readRegistry(repo).base, 'master');
+    // A base recorded in the registry still wins over what the remote declares.
+    fs.writeFileSync(path.join(repo, '.gsd-t', 'worktrees.json'), JSON.stringify({ base: 'develop', worktrees: {}, integration: {} }));
+    assert.equal(lc.readRegistry(repo).base, 'develop');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('registry base: with no remote head declared it stays main', () => {
+  const t = mkRepo();
+  try {
+    assert.equal(lc.readRegistry(t.repo).base, 'main');
+  } finally { t.rm(); }
+});
+
 function addWorktree(t, name) {
   const dir = path.join(t.root, `wt-${name}`);
   git(t.repo, ['worktree', 'add', '-q', dir, '-b', name]);

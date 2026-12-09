@@ -44,12 +44,18 @@ test("workflow-path accepts name aliases (with prefix / with suffix)", () => {
   assert.equal(suffixed, bare, ".workflow.js suffix normalizes to the same path");
 });
 
-test("workflow-path resolves both shipped workflows (v6: scan + debug)", () => {
-  for (const w of ["scan", "debug"]) {
+test("workflow-path resolves the one shipped workflow (scan)", () => {
+  for (const w of ["scan"]) {
     const r = run(["workflow-path", w]);
     assert.equal(r.status, 0, `${w} resolves (exit 0)`);
     assert.ok(fs.existsSync(r.stdout.trim()), `${w} path exists`);
   }
+});
+
+test("workflow-path debug is unknown — /gsd-t-debug is a plain command with no workflow", () => {
+  const r = run(["workflow-path", "debug"]);
+  assert.equal(r.status, 4, "exit 4: no debug workflow ships");
+  assert.match(r.stderr, /Available: scan\b/, "the only workflow listed is scan");
 });
 
 test("workflow-path exits 4 + lists available workflows for an unknown name", () => {

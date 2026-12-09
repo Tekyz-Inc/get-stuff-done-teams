@@ -106,37 +106,11 @@ All subsequent steps run from inside the project directory.
 
 ## Step 3: Initialize Project (gsd-t-init)
 
-Execute the full init workflow (same as `/gsd-t-init`):
+Run the steps of `/gsd-t-init` from its Step 1 on: the `gsd-t init` program (it creates `.gsd-t/`, the four living docs and a starter `CLAUDE.md`, copies the project tools and registers the project), then the version, the `.env` git-ignore check, the `CLAUDE.md` changelog scaffold and the README. Leave filling in `CLAUDE.md` to Step 5 below, which writes it from the scan.
 
-1. Create `.gsd-t/` directory structure (contracts/, progress.md)
-2. Ensure `CLAUDE.md` exists (create starter if missing, append GSD-T section if present without it)
-3. Create `docs/` with all 4 living document templates (skip existing files)
-4. Ensure `README.md` exists
-5. **Copy project settings**:
-   - First, ensure `~/.claude/settings.local` exists. If it does NOT, create it with these defaults:
-     ```json
-     {
-       "permissions": {
-         "allow": [
-           "Edit",
-           "Write",
-           "Bash",
-           "Read",
-           "WebSearch",
-           "WebFetch",
-           "Skill"
-         ]
-       },
-       "outputStyle": "default"
-     }
-     ```
-     Log: "Created ~/.claude/settings.local with default permissions — update the allow list to match your security preferences."
-6. Map existing codebase if code exists
-7. Register project in `~/.claude/.gsd-t-projects`
+**Registry check — match by full absolute path, not bare project name.** The registry stores full paths; a bare-name grep produces a false "not registered" (two projects can share a basename) and erodes trust in the rest of the detected state. A missing entry means "register it now" — it must NOT cast doubt on any other detected state. If already present, log and continue silently.
 
-**Registry check — match by FULL ABSOLUTE PATH, not bare project name.** The registry stores full paths; a bare-name grep produces a false "not registered" (two projects can share a basename) and erodes trust in the rest of the detected state. A missing entry means "register it now" — it must NOT cast doubt on any other detected state. If already present, log and continue silently.
-
-**If `.gsd-t/` already exists**: skip only the directory creation that is already done. Always ensure `settings.local` (step 5 above) and the registry entry.
+**If `.gsd-t/` already exists**: skip only the directory creation that is already done. Always ensure the registry entry.
 
 ## Step 3.5: Build the Graph
 

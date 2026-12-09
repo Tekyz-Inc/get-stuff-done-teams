@@ -2,6 +2,25 @@
 
 All notable changes to GSD-T are documented here. Updated with each release.
 
+## [6.10.10] - 2026-12-09
+
+### Removed — parts a stronger model no longer needs
+
+GSD-T was built to hold up weaker models. This release removes scaffolding that now costs more than it gives.
+
+- **`/gsd-t-debug` is a plain command.** The session reproduces, localizes with the code graph, and fixes in at most two cycles itself. The debug Workflow script is gone: it wrapped the same two-cycle rule in relay agents, and run from another folder it looked for the failing file in the wrong repo.
+- **`/gsd-t-estimate`, `/gsd-t-estimate-rescale` and `gsd-t estimate-sheet` are retired**, with their spec, config and playbook. The sizing formula no longer matched AI-assisted work (1,262 hours estimated for work that took 26). `gsd-t update` moves the installed copies to the dated backup folder.
+- **`/gsd-t-init` is 8 steps, down from 13.** It runs the `gsd-t init` program and then fills every placeholder in the starter `CLAUDE.md` from the repo. The step that created `~/.claude/settings.local` is gone: nothing reads a file by that name.
+- **Three v5 contracts archived** to `.gsd-t/contracts-archive/` (pre-commit gate, quality persona, the v5 progress format); `progress-file-format.md` rewritten for v6. `docs/methodology.md` keeps only its v6 section.
+
+### Fixed
+
+- **Worktrees on a `master` repo**: the base branch is the one the remote declares (origin/HEAD), not a hard-coded `main`, so those projects stop getting "target branch main not found". A base recorded in `.gsd-t/worktrees.json` still wins.
+- **`CLAUDE.md updates.md`**: the project version comes from `## Version:` in `.gsd-t/progress.md`, so a project versioned outside `package.json` stops logging "project v0.1.0".
+- `package-lock.json` carries the release version again (it stayed at 6.8.10 through 6.9.10).
+
+Behaviour changes: `gsd-t workflow-path debug` no longer resolves; `gsd-t estimate-sheet` is gone.
+
 ## [6.9.10] - 2026-12-09
 
 ### Changed — rules and commands tuned for Fable 5.2; scan, debug and init fixes

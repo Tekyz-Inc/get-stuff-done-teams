@@ -152,7 +152,7 @@ describe('M110: CLAUDE.md changelog', () => {
 // version file, never the project's package. [RULE] changelog-version-from-gsdt-not-project
 describe('M110: version stamp from a project copy', () => {
   const os = require('os');
-  function inProjectCopy(projectPkg) {
+  function inProjectCopy(projectPkg, progressVersion) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'm110-copy-'));
     const home = path.join(root, 'home');
     fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
@@ -161,6 +161,10 @@ describe('M110: version stamp from a project copy', () => {
     fs.mkdirSync(path.join(proj, 'bin'), { recursive: true });
     fs.copyFileSync(CLI, path.join(proj, 'bin', 'gsd-t-claude-md-changelog.cjs'));
     if (projectPkg) fs.writeFileSync(path.join(proj, 'package.json'), JSON.stringify(projectPkg));
+    if (progressVersion) {
+      fs.mkdirSync(path.join(proj, '.gsd-t'), { recursive: true });
+      fs.writeFileSync(path.join(proj, '.gsd-t', 'progress.md'), `# GSD-T Progress\n\n## Project: p\n## Version: ${progressVersion}\n## Status: READY\n`);
+    }
     const out = execSync(`node bin/gsd-t-claude-md-changelog.cjs append . rewritten "from copy"`,
       { encoding: 'utf8', cwd: proj, env: { ...process.env, HOME: home } });
     const log = fs.readFileSync(path.join(proj, 'CLAUDE.md updates.md'), 'utf8');
@@ -177,5 +181,13 @@ describe('M110: version stamp from a project copy', () => {
     const { log } = inProjectCopy({ name: 'some-app', version: '1.2.3' });
     assert.ok(log.includes('GSD-T v9.9.99'), log);
     assert.ok(log.includes('project v1.2.3'), log);
+  });
+
+  it('takes the project version from progress.md when it is there (an extension versioned in manifest.json)', () => {
+    // package.json sat at 0.1.0 on purpose while the real version lived elsewhere, so every
+    // changelog line read "project v0.1.0".
+    const { log } = inProjectCopy({ name: 'ext', version: '0.1.0' }, '0.15.11');
+    assert.ok(log.includes('project v0.15.11'), log);
+    assert.ok(!log.includes('project v0.1.0'), log);
   });
 });

@@ -9,7 +9,7 @@ Claude plans, builds and tests directly. GSD-T supplies what a strong model stil
 - **Architect + red team** — a design pass before building, and an independent attack on risky changes.
 - **Worktrees** — one session per working tree, provisioned so it actually runs.
 - **Environments registry** — connection details written down once, never guessed, never holding a secret.
-- **Demo videos and client estimates** — two production pipelines Tekyz uses every week.
+- **Demo videos** — the narrated walkthrough pipeline Tekyz uses every week.
 
 v6 removed the milestone → partition → plan → execute → verify chain and everything built around it. See [CHANGELOG.md](CHANGELOG.md) for the full cut list and [docs/methodology.md](docs/methodology.md) for why.
 
@@ -52,8 +52,6 @@ npx @tekyzinc/gsd-t update       # latest release from npm, then global commands
 | `/gsd-t-init` | Scaffold `.gsd-t/`, `docs/`, project `CLAUDE.md`; register the project |
 | `/gsd-t-init-scan-setup` | Full onboarding: git, init, scan, and a project CLAUDE.md written from the scan |
 | `/gsd-t-demo-videos` | Narrated walkthrough videos of a running app (Playwright + Cloud TTS) |
-| `/gsd-t-estimate` | Tekyz client estimate sheet: T-shirt sizes, team mix, technology stack |
-| `/gsd-t-estimate-rescale` | Re-price an existing estimate on the AI-assisted scale |
 | `/gsd-t-pause` | Save exact position to a continue-here file |
 | `/gsd-t-resume` | Restore from `progress.md` + the newest continue-here file |
 | `/gsd-t-version-update-all` | Update GSD-T globally and in every registered project |
@@ -152,10 +150,6 @@ Any request for a demo or walkthrough video is routed to this pipeline: a global
 
 ---
 
-## Estimates
-
-`/gsd-t-estimate` and `/gsd-t-estimate-rescale` write Tekyz estimate Google Sheets through a deterministic writer, `gsd-t estimate-sheet` (`read`, `plan-check`, `write`, `audit`, and repair verbs such as `teammix` and `format`). The model supplies judgment only (sizes, team FTE, stack lines); formulas, roster, months and styling are computed, written, then audited by reading back. Any violation halts. Rules: `templates/estimate-sheet-spec.md`, `templates/estimate-config.json`.
-
 ## Talk
 
 Hold Ctrl+Option+Space in the dictation app (WindowsVoiceTranscription) and talk with the Claude session in the tab you're facing; release to send. Pressing the keys also cuts Claude off mid-sentence. Esc while talk is speaking or thinking ends every open talk conversation at once, silently (transcript marked "stopped", nothing pasted). Nothing to start: one shared talk program, started with the first GSD-T session, stays idle until you speak.
@@ -191,8 +185,7 @@ gsd-t questions          on | off | status — let Claude ask and show prompts i
 gsd-t link-config-dir    Share this setup with another Claude config dir (second account)
 gsd-t directives-scan    List directive files that still name retired GSD-T commands
 gsd-t setup-playwright   Install Playwright into a project
-gsd-t workflow-path      Print the absolute path of a workflow (scan, debug)
-gsd-t estimate-sheet     Read / write / audit a Tekyz estimate sheet
+gsd-t workflow-path      Print the absolute path of a workflow (scan)
 gsd-t talk               Spoken conversations with your sessions (status, stop)
 gsd-t help               Show this help
 ```
@@ -217,11 +210,11 @@ bin/gsd-t-*.cjs               tools the hooks and commands call
 ## Repository layout
 
 ```
-bin/        CLI (gsd-t.js) + graph, worktree, env-registry, estimate, guard tools
+bin/        CLI (gsd-t.js) + graph, worktree, env-registry, guard tools
 commands/   slash commands
 scripts/    hook scripts
 templates/  CLAUDE-global/project, living docs, progress, PseudoCode spec,
-            estimate spec, demo-videos/, workflows/ (scan + debug)
+            demo-videos/, workflows/ (scan)
 docs/       methodology, architecture, requirements, workflows, infrastructure
 ```
 

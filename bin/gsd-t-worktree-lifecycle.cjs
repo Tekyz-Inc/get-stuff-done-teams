@@ -112,9 +112,19 @@ function registryPath(main) {
   return path.join(main, REGISTRY_REL);
 }
 
+// The repo's main line: what the remote declares (origin/HEAD), else BASE_BRANCH. A project on
+// `master` used to get every worktree targeted at a `main` that does not exist
+// ("target branch main not found"). A `base` recorded in the registry still wins.
+function detectBase(main) {
+  const r = spawnSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: main, encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
+  if (r.status !== 0) return BASE_BRANCH;
+  const ref = String(r.stdout || '').trim();
+  return ref.startsWith('origin/') && ref.length > 'origin/'.length ? ref.slice('origin/'.length) : BASE_BRANCH;
+}
+
 function readRegistry(main) {
   const p = registryPath(main);
-  const reg = { base: BASE_BRANCH, worktrees: {}, integration: {} };
+  const reg = { base: detectBase(main), worktrees: {}, integration: {} };
   if (!fs.existsSync(p)) return reg;
   let data;
   try {

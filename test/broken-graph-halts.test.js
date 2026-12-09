@@ -120,13 +120,12 @@ test("_graphQueryCli: non-JSON stdout → graph-broken (never fabricated unavail
 // ─── [RULE] presence lint: no consumer greps on a graph-broken reason ───────
 
 test("[RULE] no consumer takes a grep branch on a graph-broken reason", () => {
-  // Assert none of the consumers (v6: debug + scan) contains a `graph-broken → grep` fallback. We
+  // Assert the scan workflow contains no `graph-broken → grep` fallback. We
   // approximate "grep branch" by requiring that any file mentioning graph-broken
   // also HALTS (blocked-needs-human / HALT) — never silently continues to grep for
   // the structural answer. The delegation/producer edges emit graph-broken; the
   // consumers must classify + HALT, never re-implement a grep fallback on it.
   const consumers = [
-    "templates/workflows/gsd-t-debug.workflow.js",
     "templates/workflows/gsd-t-scan.workflow.js",
   ];
   for (const rel of consumers) {
@@ -150,12 +149,27 @@ test("consumers that classify a graph failure route it through the ONE shared cl
   // [RULE] one-availability-classifier — every sandboxed consumer invokes the classifier
   // (via its CLI arm) rather than re-implementing an absent-vs-broken string check.
   const routed = [
-    "templates/workflows/gsd-t-debug.workflow.js",
     "templates/workflows/gsd-t-scan.workflow.js",
   ];
   for (const rel of routed) {
     const src = fs.readFileSync(path.join(REPO, rel), "utf8");
     assert.match(src, /gsd-t-graph-availability|classifyGraphFailure/, `${rel} must route through the shared classifier`);
+  }
+});
+
+// /gsd-t-debug is a plain command (no workflow): the session reads the graph itself, so the
+// same rule is asserted against the command text.
+test("[RULE] the debug command builds a missing graph, halts on a broken one, and never greps for structure", () => {
+  const cmd = fs.readFileSync(path.join(REPO, "commands", "gsd-t-debug.md"), "utf8");
+  const graphStep = cmd.split(/^## /m).find((s) => /code graph/i.test(s.split("\n")[0]));
+  assert.ok(graphStep, "the command has a step that localizes with the code graph");
+  assert.match(graphStep, /missing[^.]*gsd-t graph index/i, "a missing graph is built with gsd-t graph index");
+  assert.match(graphStep, /broken[^.]*\bhalt\b/i, "a broken graph halts");
+  assert.match(graphStep, /(not|never)\s+(with\s+)?grep|do not grep/i, "structure is not answered with grep");
+  for (const line of graphStep.split("\n")) {
+    if (/\bgrep\b/i.test(line) && /fall\s*back|fallback|instead use|otherwise/i.test(line)) {
+      assert.fail(`the debug command offers grep as a fallback: ${line.trim()}`);
+    }
   }
 });
 

@@ -550,7 +550,7 @@ test("M112: every wiring mode the scan emits is one the rollup counts, whatever 
   const emitted = [...scanSrc.matchAll(/persistWiringMode\(\s*"([^"]+)"/g)].map((mm) => mm[1]);
   // The scan emits two: "disabled" and "WIRED". It stopped emitting "fallback-announced" on
   // 2026-12-08 — an unavailable graph now halts the scan. The rollup still counts that mode
-  // for debug's `wiring-log --auto` line and for ledgers written before the change.
+  // for a `gsd-t graph wiring-log --auto` line and for ledgers written before the change.
   assert.ok(emitted.length >= 2, `expected scan to emit >=2 wiring modes, found ${emitted.length}`);
   for (const e of emitted) {
     assert.ok(

@@ -4,7 +4,7 @@ Prime Directives, core guards, and workflow rules live in `~/.claude/CLAUDE.md`.
 
 ## Overview
 
-Guardrails for Claude Code, shipped as the npm package `@tekyzinc/gsd-t`: slash commands, hook scripts, a CLI installer, and templates. Since v6 there is no execution pipeline — Claude plans, builds and tests directly; GSD-T supplies the code graph, the no-fallback guard, the architect and red-team passes, worktrees, the environments registry, demo videos and estimates.
+Guardrails for Claude Code, shipped as the npm package `@tekyzinc/gsd-t`: slash commands, hook scripts, a CLI installer, and templates. Since v6 there is no execution pipeline — Claude plans, builds and tests directly; GSD-T supplies the code graph, the no-fallback guard, the architect and red-team passes, worktrees, the environments registry and demo videos.
 
 ## Tech Stack
 
@@ -18,15 +18,15 @@ Guardrails for Claude Code, shipped as the npm package `@tekyzinc/gsd-t`: slash 
 ```
 bin/          — CLI (gsd-t.js) + tools: graph (gsd-t-graph-*.cjs, scip-*), worktree
                 (pick-worktree, worktree-provision, worktree-detect), env registry
-                (env-registry, doc-marker), estimate-sheet, fallback-detect,
+                (env-registry, doc-marker), fallback-detect,
                 code-search / grep classifiers, install-check, slice-budget,
                 pseudocode-style, claude-md-changelog, playwright-bootstrap
 commands/     — slash commands
 scripts/      — hook scripts (graph search guard, fallback guard, date guard,
                 changelog hooks, install-heal, update-check, auto-route)
 templates/    — CLAUDE-{global,project}.md, living-doc templates, progress.md,
-                PseudoCode-spec.md, estimate-sheet-spec.md + estimate-config.json,
-                playbooks/, demo-videos/, test-helpers/, workflows/ (scan + debug)
+                PseudoCode-spec.md,
+                demo-videos/, test-helpers/, workflows/ (scan)
 examples/     — settings.json
 docs/         — methodology, architecture, requirements, workflows, infrastructure, GSD-T-README
 package.json, README.md, GSD-T-README.md, CHANGELOG.md
@@ -45,7 +45,7 @@ Exact command list: `ls commands/`. Don't hand-maintain counts in docs.
 
 **CLI** — ANSI colors via escape codes, sync file APIs, version tracked in `package.json` and `~/.claude/.gsd-t-version`. `bin/gsd-t-install-check.cjs` parses `PROJECT_BIN_TOOLS` from `bin/gsd-t.js` source text — keep its `const PROJECT_BIN_TOOLS = [ … ];` shape.
 
-**Command files** — markdown, accept `$ARGUMENTS`, step-numbered. `gsd-t-scan` and `gsd-t-debug` are thin invokers: resolve `gsd-t workflow-path <name>`, then `Workflow({scriptPath, args})`.
+**Command files** — markdown, accept `$ARGUMENTS`, step-numbered. `gsd-t-scan` is a thin invoker: resolve `gsd-t workflow-path scan`, then `Workflow({scriptPath, args})`. `gsd-t-debug` is a plain command the session follows itself.
 
 **Retiring something** — add it to `RETIRED_V6` in `bin/gsd-t.js` with a verbatim header sentinel from the shipped file (and a hook marker if it was a hook), so install/update remove it from every machine and project.
 
@@ -59,12 +59,11 @@ Architect plans live in `.gsd-t/pseudocode/PseudoCode-[Title].md` — a plain-En
 
 ## GSD-T Workflows
 
-Only two Workflow scripts remain in `templates/workflows/`:
+Only one Workflow script remains in `templates/workflows/`:
 
 - `gsd-t-scan.workflow.js` — preflight → volume probe → graph wiring → line-budgeted slices → deep finder per slice + verify → synthesis → consolidation → living docs + dimension files + plain-English companion
-- `gsd-t-debug.workflow.js` — graph localize → two fix cycles on the session's model → `needs-human`
 
-**Runtime-native invariant:** the Workflow sandbox provides ONLY `agent/parallel/pipeline/log/phase/budget/args` — NO `require`/`fs`/`path`/`child_process`/`process`, and `args` arrives as a JSON STRING. Each script `JSON.parse`s `args` and runs every CLI call through an inline helper inside an `agent()`'s Bash (project-local `bin/<tool>.cjs` first, else the global `gsd-t`). Enforced by `test/m71-workflow-runtime-native-lint.test.js`.
+**Runtime-native invariant:** the Workflow sandbox provides ONLY `agent/parallel/pipeline/log/phase/budget/args` — NO `require`/`fs`/`path`/`child_process`/`process`, and `args` arrives as a JSON STRING. The script `JSON.parse`s `args` and runs every CLI call through an inline helper inside an `agent()`'s Bash (project-local `bin/<tool>.cjs` first, else the global `gsd-t`). Enforced by `test/m71-workflow-runtime-native-lint.test.js`.
 
 ## Validation Protocols
 

@@ -38,7 +38,6 @@ const FORBIDDEN = [
 // *.workflow.js must pass the forbidden-globals lint.
 const RUNTIME_NATIVE = [
   "gsd-t-scan.workflow.js",
-  "gsd-t-debug.workflow.js",
 ];
 
 test("every shipped workflow is in the runtime-native list", () => {

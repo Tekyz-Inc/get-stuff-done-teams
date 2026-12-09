@@ -22,8 +22,7 @@
 | Questions switch | `gsd-t questions on \| off \| status` — per Claude session (`CLAUDE_CODE_SESSION_ID`); on lasts 12 hours; uninstall removes the switches |
 | Second Claude account | `gsd-t link-config-dir ~/.claude-<name>` |
 | Update every project + its worktrees | `gsd-t update` (worktrees with an open session are skipped) |
-| Workflow path | `gsd-t workflow-path scan \| debug` |
-| Estimate sheet | `gsd-t estimate-sheet <verb> --sheet <id\|url>` |
+| Workflow path | `gsd-t workflow-path scan` |
 | Talk (spoken conversation) | Starts on its own with the first session. `gsd-t talk status \| stop`; `gsd-t talk [--voice kokoro\|google]` runs it in the foreground. Needs `uv` and tmux; handoff file `~/.claude/.gsd-t-talk.json` |
 | PseudoCode style | `gsd-t pseudocode-style --doc <f> \| --dir <d>` |
 | Install check | `gsd-t install-check --project <dir> [--check]` |
@@ -64,8 +63,7 @@ Real work happens in a worktree: `~/Worktrees/GSD-T/<branch>/` (v6 was built in 
 | Slash commands | `~/.claude/commands/` |
 | Global rules (marked block) | `~/.claude/CLAUDE.md` |
 | Update-check + auto-route scripts | `~/.claude/scripts/` |
-| Shared templates (`estimate-config.json`, `estimate-sheet-spec.md`) | `~/.claude/templates/` |
-| Global bin tools (pick-worktree, worktree-detect, worktree-provision, worktree-lifecycle, slice-budget, pseudocode-style, fallback-detect, code-search-classifier, install-check, estimate-sheet) | `~/.claude/bin/` |
+| Global bin tools (pick-worktree, worktree-detect, worktree-provision, worktree-lifecycle, slice-budget, pseudocode-style, fallback-detect, code-search-classifier, install-check) | `~/.claude/bin/` |
 | Hooks | `~/.claude/settings.json` |
 | Status line script (`statusLine` setting) | `~/.claude/statusline-command.sh` |
 | Your own status line extra (optional, never touched by GSD-T) | `~/.claude/statusline-local.sh` — gets the same input; its output is the bar's last line; a failure shows as "statusline-local.sh failed (exit N)" |
@@ -121,7 +119,7 @@ Guard hooks run from `$(npm root -g)/@tekyzinc/gsd-t/scripts/`. Hooks from earli
 
 ## Secrets and credentials
 
-GSD-T itself needs none beyond an npm login for publishing. Projects record environment access in the `## Environments` table of their own `docs/infrastructure.md` (vault + env-var name + `$VAR` command; never a value) via `bin/gsd-t-env-registry.cjs`. Demo videos need Google Cloud TTS credentials in the project's environment; estimates need a Google service-account key (default `~/.claude/gsd-t-secrets/gsd-t-sheets-writer-key.json`, override with `--key <path>`).
+GSD-T itself needs none beyond an npm login for publishing. Projects record environment access in the `## Environments` table of their own `docs/infrastructure.md` (vault + env-var name + `$VAR` command; never a value) via `bin/gsd-t-env-registry.cjs`. Demo videos need Google Cloud TTS credentials in the project's environment.
 
 ---
 

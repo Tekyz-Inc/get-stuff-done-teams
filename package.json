@@ -1,7 +1,7 @@
 {
   "name": "@tekyzinc/gsd-t",
-  "version": "6.9.10",
-  "description": "GSD-T: guardrails for Claude Code — code graph with an enforced search guard, no-fallback guard, architect and red-team passes, provisioned worktrees, environments registry, narrated demo videos, and client estimates",
+  "version": "6.10.10",
+  "description": "GSD-T: guardrails for Claude Code — code graph with an enforced search guard, no-fallback guard, architect and red-team passes, provisioned worktrees, environments registry, and narrated demo videos",
   "author": "Tekyz, Inc.",
   "license": "MIT",
   "repository": {

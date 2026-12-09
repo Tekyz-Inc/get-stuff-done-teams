@@ -48,7 +48,7 @@ Requirements for the v6 package. Requirements for the cut pipeline (milestone â†
 | REQ-H6 | Wrong-app guard: a prompt Haiku assigns to another registered app â€” judged with the session's recent conversation â€” is blocked with a red message and the prompt to paste there; `---` prefix skips it; a failed check blocks | `wrong-app-guard` |
 | REQ-H7 | Build-speed guard: a Playwright run identical to a failed one is blocked until a project file changes; a whole-config re-run after a whole-config failure waits for a narrower pass; a foreground wait over a minute is blocked; an unseen outcome never blocks | `build-speed-guard` |
 
-### Worktrees, environments, estimates
+### Worktrees, environments
 
 | ID | Requirement | Tests |
 |---|---|---|
@@ -58,19 +58,18 @@ Requirements for the v6 package. Requirements for the cut pipeline (milestone â†
 | REQ-W4 | Nothing waits on the user: while questions are off (default; `gsd-t questions on` per session, 12 h) permission prompts are answered NO with a reason, AskUserQuestion is denied, MCP input requests are declined, a reply ending on a question is sent back once, and every helper is briefed with the rule | `never-wait` |
 | REQ-W5 | An invention is a fallback: while questions are off, nothing is built that no source calls for; a real hole is parked as one question; each listed decision quotes a source the hook can check, sent back once and then flagged to the user; a new line marked `recommended by Claude` is denied without a source or a named exception | `never-wait` |
 | REQ-E1 | Env registry upserts rows by `(scope, kind)`, rejects literal secrets, reads back for lookup | `m102-env-registry` |
-| REQ-S1 | Estimate writer computes, writes and audits by read-back; violations exit 4 | `estimate-sheet-writer` |
 | REQ-P1 | PseudoCode flow-style gate (exit 0 / 4 / 64) | `pseudocode-style-gate`, `m112-architect-stage` |
 
 ### Workflows
 
 | ID | Requirement | Tests |
 |---|---|---|
-| REQ-F1 | Scan and debug workflows use only sandbox globals and parse `args` as a string | `m71-workflow-runtime-native-lint`, `m81-workflows-runtime-native`, `m112-workflow-undeclared-assignment` |
-| REQ-F2 | `workflow-path` resolves absolute paths; commands invoke the Workflow tool, never hand-drive | `m69-workflow-path`, `m70-workflow-invocation-guard` |
+| REQ-F1 | The scan workflow uses only sandbox globals and parses `args` as a string | `m71-workflow-runtime-native-lint`, `m81-workflows-runtime-native`, `m112-workflow-undeclared-assignment` |
+| REQ-F2 | `workflow-path` resolves absolute paths; the scan command invokes the Workflow tool, never hand-drives | `m69-workflow-path`, `m70-workflow-invocation-guard` |
 | REQ-F3 | Scan slices are budgeted by lines, split never dropped; slice-budget failure halts | `m112-slice-budget`, `m71-slice-cap-algorithm`, `m72-coverage-accounting` |
 | REQ-F4 | Scan writes the register in chunks, ASCII-clean, grouped plain-English companion, tolerant of schema variants | `m75-chunked-register`, `m76-ascii-clean-register`, `m78-plain-english-grouping`, `m112-scan-schema-tolerance`, `m112-severity-labels`, `m80-scan-document-phase-refs` |
-| REQ-F5 | Scan and debug consume and refresh the graph (reader + writer) | `m94-d6-scan-consumer`, `m94-d11-writer-wiring`, `m99-wiring-mode`, `m112-graph-wiring-casing` |
-| REQ-F6 | Debug runs at most two fix cycles, then `needs-human`; a broken graph halts it, an absent one is built | `broken-graph-halts` (graph classification); cycle cap verified by use |
+| REQ-F5 | Scan consumes the graph; the debug command localizes with it and has no grep fallback | `m94-d6-scan-consumer`, `m94-d11-writer-wiring`, `m99-wiring-mode`, `m112-graph-wiring-casing` |
+| REQ-F6 | The debug command (plain, no Workflow) reproduces first, runs at most two fix cycles, then halts and reports; a broken graph halts it, an absent one is built | `m94-d11-writer-wiring` (command text), `broken-graph-halts` (graph classification); cycle cap verified by use |
 | REQ-F7 | Scan stops before any review when the project has no code yet (documents and GSD-T's own files only); any language counts as code | `m112-slice-budget` (has-code) |
 
 ## Technical Requirements
