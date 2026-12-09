@@ -2,6 +2,24 @@
 
 ---
 
+## Milestone M55: Rate-Limit Probe + CLI-Preflight Pattern + Parallel-CLI Substrate + Verify Gate (DEFINED — 2026-05-09)
+**Source**: User-driven research turn 2026-05-09 14:11–14:36 PDT — undocumented Claude ITPM cliff at ~3 parallel LLM workers blocks dev velocity; CLI-first rearchitecture changes "what a worker is" so 1 LLM judge + N CLI workers fits where 3 LLM workers fail.
+**Goal**: lift parallelism ceiling to ≥6 mixed workers; cut tokens-per-milestone ≥40%; zero 429s at calibrated parallelism level; verify-gate wall-clock <½ current.
+**Scope**: 6 deliverables (D1 ratelimit-probe, D2 parallel-cli substrate, D3 cli-preflight + brief contract, D4 verify-gate first consumer, D5 wire-in to gsd-t-execute Step 1 + gsd-t-verify Step 2 with old code path REMOVED, D6 calibration replay against M52/M53/M54).
+**Non-negotiables**: Red Team Opus full-force every deliverable (no degradation); no silent degradation (missing CLI = loud fail, stale brief = loud fail); D1 sweep MUST hit 429s to be valid; D6 ≥40% reduction MUST measure or milestone fails close; always-headless spawn (v2.0.0); Claude Max only (no codex/gemini API keys per standing memory).
+**Out of scope (queued)**: M56 validation subagent rewrites consume briefs; M57 Printing Press integration tier (`pp-github`/`pp-linear`/`pp-vercel`); M58 stack-rule conversion to mechanical lint rules; M59 ast-grep/comby/jscodeshift in `gsd-t-quick`.
+**Success criteria**:
+- [ ] `bin/gsd-t-ratelimit-probe.cjs` produces `.gsd-t/ratelimit-map.json` with ≥1 documented 429 in sweep
+- [ ] `bin/gsd-t-parallel-cli.cjs` handles 8 concurrent jobs without interleaving corruption (Red Team verified)
+- [ ] `.gsd-t/contracts/cli-preflight-contract.md` v1.0.0 STABLE with hash-stamp freshness invariant proven
+- [ ] `bin/gsd-t-verify-gate.cjs` returns within ½ wall-clock of current `gsd-t-verify` Step 2 baseline
+- [ ] D5 clean cutover — `git grep` finds zero references to removed LLM-led code paths
+- [ ] D6 measured ≥40% token reduction + zero 429s across 3 milestone replays
+- [ ] Red Team GRUDGING PASS on every deliverable (Opus full-force, no degradation)
+- [ ] Goal-Backward PASS — every REQ-M55 row → done with no placeholder patterns
+
+---
+
 ## Feature: Multi-Consumer Surface Identification
 **Added**: 2026-03-11
 **Context**: GSD-T failed to identify the need for shared backend functions when multiple client surfaces (web, mobile, CLI) consume the same backend. The partition phase was provider-centric and single-consumer-assumed, never asking "who are all the consumers?" before decomposing domains.

@@ -243,6 +243,28 @@ Nice-to-haves and cleanup.
 - **Effort**: small (consolidate) or trivial (document).
 - **Promoted**: [ ]
 
+### TD-113: `test/filesystem.test.js` command-count assertions drift from `commands/` reality
+- **Category**: test fixture / hygiene
+- **Severity**: LOW
+- **Status**: OPEN
+- **Location**: `test/filesystem.test.js:275` and `test/filesystem.test.js:283`
+- **Description**: Tests assert `total command count is 55` and `utility command count is 6` but the actual `commands/` directory holds 54 (49 GSD-T commands + 5 utility), producing 2 persistent ✖ in `npm test`. The Pre-Commit Gate says "command added/removed → bump count" but the test wasn't updated when the count last shifted.
+- **Impact**: 2 spurious failures on every `npm test` run; mask real regressions; Red Team pass-by-omission risk.
+- **Remediation**: update the two asserted constants to 54 and 5 (or change the test to derive from `fs.readdirSync('commands').length`).
+- **Effort**: trivial (2-line edit); or small if dynamic derivation.
+- **Promoted**: [ ] — out of scope for M55; candidate for next quick or M56 housekeeping pass.
+
+### TD-114: `test/m43-dashboard-autostart.test.js` busy-port flake
+- **Category**: test infrastructure / flakiness
+- **Severity**: LOW
+- **Status**: OPEN
+- **Location**: `test/m43-dashboard-autostart.test.js:115`
+- **Description**: `ensureDashboardRunning — port free, spawns and writes pid file` intermittently fails on `second call should see busy port` because the port-detection retry races against the spawned process actually binding. Reproduces ~30% of the time on this machine.
+- **Impact**: 1 spurious failure on `npm test`, makes baseline noisy.
+- **Remediation**: add a retry-with-deadline (e.g., 500ms × 5) to the busy-port assertion, or mock the port-binding handshake instead of using a real spawn.
+- **Effort**: small.
+- **Promoted**: [ ] — out of scope for M55; candidate for next quick or M56 housekeeping pass.
+
 ---
 
 ## Dependency Updates
