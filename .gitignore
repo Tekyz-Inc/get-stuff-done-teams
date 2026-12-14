@@ -136,3 +136,6 @@ test-results/
 .gsd-t/scan/plan.json
 # One-hour marker for a graph re-index that did not help
 .gsd-t/.graph-reindex-failed
+
+# Leftovers moved aside by cleanup (kept, not tracked)
+.gsd-t/retired/
