@@ -70,7 +70,7 @@ Only one Workflow script remains in `templates/workflows/`:
 There is no `templates/prompts/` in v6. The red-team protocol lives inline in `commands/gsd-t-red-team.md` (one fresh-context agent on the session's model; verdict `FAIL` / `GRUDGING-PASS`; two fix rounds max). The architect pass lives in `commands/gsd-t-architect.md`.
 
 
-# Destructive Action Guard (MANDATORY)
+# Destructive Action Guard
 
 **Don't make destructive or structural changes without the user's explicit approval.** The global guard in `~/.claude/CLAUDE.md` applies; this list names the cases.
 

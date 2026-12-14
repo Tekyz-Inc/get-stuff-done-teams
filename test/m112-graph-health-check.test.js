@@ -151,10 +151,12 @@ test('M112: the rule reaches plain sessions, not only wired commands', () => {
   const global = fs.readFileSync(path.join(REPO, 'templates', 'CLAUDE-global.md'), 'utf8');
   // v6: the slim global block carries the rule itself; being in the global file is
   // what makes it reach every session, wired command or not.
-  assert.match(global, /Code Graph — required, never grep around it/,
-    'every project must inherit the rule');
-  assert.match(global, /A PreToolUse hook blocks structural searches/,
-    'and it must say the hook enforces it in every session');
+  // 2026-12-14: measured against plain search on three projects, the forced graph cost about
+  // twice the tokens for the same answers. The global block now offers the graph and says how
+  // a project turns the guard on.
+  assert.match(global, /# Code Graph — a tool, not a requirement/, 'every project still learns the graph exists');
+  assert.match(global, /Check an empty graph answer with a search/, 'and that an empty answer is not proof');
+  assert.match(global, /graph-search-gate\.json/, 'and how to turn the guard on');
 });
 
 test('M112: the two states get different repairs, and are reported apart', () => {

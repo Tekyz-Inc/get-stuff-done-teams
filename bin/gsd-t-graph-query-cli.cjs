@@ -388,6 +388,8 @@ function buildIndex(records, skippedFiles) {
   const funcEntities = new Map();
   /** @type {Set<string>} */
   const allFiles = new Set();
+  /** resolved targets of imports written as a relative path — the dangling verb reads it */
+  const relativeImportDsts = new Set();
   /** @type {Map<string,string>} file → tier (M114: who-calls needs the TARGET
    * file's tier, not just the repo-wide dominant one). */
   const fileTier = new Map();
@@ -441,6 +443,7 @@ function buildIndex(records, skippedFiles) {
           // Reverse: dst ← src (who imports dst = src)
           if (!importGraph.has(edge.dst)) importGraph.set(edge.dst, new Set());
           importGraph.get(edge.dst).add(edge.src);
+          if (edge.relative) relativeImportDsts.add(edge.dst);
         } else if (edge.kind === "CALL") {
           // Reverse: dst ← src (who calls dst = src)
           if (!callGraph.has(edge.dst)) callGraph.set(edge.dst, new Set());
@@ -491,6 +494,7 @@ function buildIndex(records, skippedFiles) {
     nameMatchedCallGraph,
     forwardCallEdges,
     funcEntities,
+    relativeImportDsts,
     tableEntities,
     tableUses,
     runtimeTableSites,
@@ -931,7 +935,10 @@ function loadSqliteStore(dbPath) {
       // (file#fn@line). The owning file record is the src's file part.
       const srcFile = e.src.includes("#") ? e.src.split("#")[0] : e.src;
       const dst = e.kind === "IMPORT" ? resolveDst(srcFile, e.dst) : e.dst;
-      rec(srcFile).edges.push({ kind: e.kind, src: e.src, dst });
+      const edge = { kind: e.kind, src: e.src, dst };
+      // Written as a relative path: the only imports that can be said to lead nowhere.
+      if (e.kind === "IMPORT" && typeof e.dst === "string" && e.dst.startsWith(".")) edge.relative = true;
+      rec(srcFile).edges.push(edge);
     }
     // A file with call edges but no function node (top-level code only) got no
     // tier from the node pass. Name matching needs to know whether SCIP looked
@@ -1040,8 +1047,19 @@ function runFreshnessCheck(storePath) {
     const touched = freshnessModule.compute_touched_files(db, projectRoot);
     // parse_and_put (from D3) lets freshness re-index stale files; pass it when
     // available so an edited file is refreshed before the answer.
-    let parseAndPut = null;
-    try { parseAndPut = require(path.join(__dirname, "gsd-t-graph-index.cjs")).parse_and_put; } catch { /* optional */ }
+    // [RULE] reindex-tier-never-silently-downgraded
+    // The bare parse_and_put re-indexed an edited file with no alias rules and no stored tier:
+    // its `@/lib/db` imports were stored unexpanded (who-imports lost the file) and a
+    // compiler-accurate file came back labelled plain floor. Pass both, as a full index does.
+    const indexModule = require(path.join(__dirname, "gsd-t-graph-index.cjs"));
+    const aliasRules = indexModule.loadPathAliases(projectRoot);
+    const tierOf = db.prepare("SELECT tier FROM files WHERE file = ?");
+    const parseAndPut = (absPath, rel, o) => {
+      const row = tierOf.get(rel);
+      return indexModule.parse_and_put(absPath, rel, {
+        db: o.db, existingTier: row ? row.tier : null, aliasRules, projectDir: projectRoot,
+      });
+    };
     freshnessModule.freshness_check_on_query(db, projectRoot, touched, parseAndPut);
     // Surface the touched-set so the query CLI can record freshness telemetry:
     // edits = indexed files whose content-hash drifted (re-indexed before answering —
@@ -1912,6 +1930,23 @@ const EXPORTED_FUNC_PATTERNS = [
  * @param {IndexStructure} index
  * @returns {{ results: Array<{funcId:string, file:string, tier:string, candidateLabel:string|null}>, tier: string }}
  */
+/** A function id without its line: compiler-resolved edges point at `file#name`, entities are `file#name@line`. */
+function bareFuncId(funcId) {
+  return funcId.replace(/@\d+$/, "");
+}
+
+function hasAnyCaller(index, funcId) {
+  const bare = bareFuncId(funcId);
+  for (const graph of [index.callGraph, index.nameMatchedCallGraph]) {
+    if (!graph) continue;
+    for (const key of [funcId, bare]) {
+      const set = graph.get(key);
+      if (set && set.size > 0) return true;
+    }
+  }
+  return false;
+}
+
 function queryDeadCode(index) {
   const testPatterns = getTestPatterns();
   const results = [];
@@ -1927,8 +1962,10 @@ function queryDeadCode(index) {
     if (EXPORTED_FUNC_PATTERNS.some((re) => re.test(meta.name))) continue;
 
     // Check for inbound call edges
-    const callers = index.callGraph.get(funcId);
-    if (callers && callers.size > 0) continue;
+    // Callers are stored under `file#name` when the compiler resolved them, and a
+    // name-matched caller is a caller too. Looking only under `file#name@line` reported
+    // called functions as dead. [RULE] caller-lookup-ignores-the-line-suffix
+    if (hasAnyCaller(index, funcId)) continue;
 
     // Check for inbound import edges (function's file is imported)
     const fileImporters = index.importGraph.get(meta.file);
@@ -1960,21 +1997,56 @@ function queryDeadCode(index) {
 //
 // Consumer: /qa + /verify (dead-code / dangling-ref detection).
 
+/** Is the function name of `file#name[@line]` still written, as a whole word, in that file on disk? */
+function nameStillInFile(projectRoot, funcId, fileText) {
+  if (!projectRoot) return false;
+  const hash = funcId.indexOf("#");
+  if (hash < 0) return false;
+  const file = funcId.slice(0, hash);
+  const name = bareFuncId(funcId.slice(hash + 1));
+  if (!fileText.has(file)) {
+    const abs = path.join(projectRoot, file);
+    fileText.set(file, fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null);
+  }
+  const text = fileText.get(file);
+  if (text === null) return false;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp("(?<![\\w$])" + escaped + "(?![\\w$])").test(text);
+}
+
+/** Is there a file or folder at this project path, under any extension? */
+function existsOnDisk(projectRoot, rel) {
+  if (!projectRoot) return false;
+  const abs = path.join(projectRoot, rel);
+  if (fs.existsSync(abs)) return true;
+  const dir = path.dirname(abs);
+  if (!fs.existsSync(dir)) return false;
+  const stem = path.basename(abs) + ".";
+  return fs.readdirSync(dir).some((name) => name.startsWith(stem));
+}
+
 /**
  * dangling: return edges whose dst is a missing node (delete/rename residue).
  *
  * @param {IndexStructure} index
  * @returns {{ results: Array<{src:string, dst:string, kind:string, note:string}>, tier: string }}
  */
-function queryDangling(index) {
+function queryDangling(index, projectRoot) {
   const results = [];
+  const bareIds = new Set();
+  for (const id of index.funcEntities.keys()) bareIds.add(bareFuncId(id));
+  const fileText = new Map();
 
   for (const { src, dst, kind } of index.forwardCallEdges) {
     // Skip UNRESOLVED# sentinels — these are expected at the tree-sitter floor;
     // they represent unresolvable call targets, NOT deleted/missing nodes.
     if (dst.startsWith(UNRESOLVED_PREFIX)) continue;
     // If the dst funcId is not in the entities map, it is a dangling ref
-    if (!index.funcEntities.has(dst)) {
+    // A compiler-resolved call points at `file#name`; the entity is `file#name@line`.
+    // [RULE] caller-lookup-ignores-the-line-suffix
+    if (!index.funcEntities.has(dst) && !bareIds.has(bareFuncId(dst))) {
+      // [RULE] dangling-call-target-name-is-gone-from-its-file
+      if (nameStillInFile(projectRoot, dst, fileText)) continue;
       results.push({
         src,
         dst,
@@ -1987,8 +2059,11 @@ function queryDangling(index) {
   // Also check IMPORT edges: importGraph is reverse (dst → srcs).
   // To find dangling import dsts, scan all dst keys in importGraph
   // and check if they are in allFiles.
+  // Only an import written as a relative path can be called dangling: a package (`fs`,
+  // `react`) is not a project file, and neither is a stylesheet or JSON file the index does
+  // not hold but the disk does. [RULE] dangling-import-is-a-relative-path-with-no-file
   for (const [dst, srcs] of index.importGraph) {
-    if (!index.allFiles.has(dst)) {
+    if (!index.allFiles.has(dst) && index.relativeImportDsts && index.relativeImportDsts.has(dst) && !existsOnDisk(projectRoot, dst)) {
       for (const src of srcs) {
         results.push({
           src,
@@ -2068,14 +2143,14 @@ function queryTestImpl(index, options) {
     if (!isTestFile(src, testPatterns)) continue;
     if (isTestFile(dst, testPatterns)) continue;
     if (dst.startsWith(UNRESOLVED_PREFIX)) continue;
-    testedFuncIds.add(dst);
+    testedFuncIds.add(bareFuncId(dst));
   }
 
   const untested = [];
   for (const [funcId, meta] of index.funcEntities) {
     // Only consider impl files (not test files)
     if (isTestFile(funcId, testPatterns)) continue;
-    if (!testedFuncIds.has(funcId)) {
+    if (!testedFuncIds.has(bareFuncId(funcId))) {
       untested.push({ funcId, file: meta.file });
     }
   }
@@ -2424,7 +2499,7 @@ if (require.main === module) {
     emit({ ok: true, verb: "dead-code", results, tier });
 
   } else if (verb === "dangling") {
-    const { results, tier } = queryDangling(index);
+    const { results, tier } = queryDangling(index, _resolver.deriveProjectRoot(storePath));
     emit({ ok: true, verb: "dangling", results, tier });
 
   } else if (verb === "test-impl") {

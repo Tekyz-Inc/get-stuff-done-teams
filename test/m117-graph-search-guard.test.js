@@ -28,6 +28,8 @@ const { classifySearch } = require("../bin/gsd-t-code-search-classifier.cjs");
 function makeProject(withGraph = true) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "m117-"));
   fs.mkdirSync(path.join(root, ".gsd-t"), { recursive: true });
+  // The guard is opt-in per project; these tests are about a project that opted in.
+  fs.writeFileSync(path.join(root, ".gsd-t", "graph-search-gate.json"), JSON.stringify({ enabled: true }));
   if (withGraph) {
     const logs = path.join(root, ".gsd-t", "graphDB", "logs");
     fs.mkdirSync(logs, { recursive: true });
@@ -201,6 +203,18 @@ test("M117: this classifier is separate from the grep-intercept one, on purpose"
     "the intercept classifier stays conservative - unsure means let grep run");
   assert.strictEqual(classifySearch({ pattern: ambiguous }).verdict, "unclear",
     "the guard's classifier says unclear, which blocks");
+});
+
+test("the guard is off in a project that has not turned it on", () => {
+  const root = makeProject();
+  try {
+    fs.rmSync(path.join(root, ".gsd-t", "graph-search-gate.json"));
+    assert.strictEqual(runGuard(root, "grep -rn 'function handleFoo(' src/").decision, "allow");
+    fs.writeFileSync(path.join(root, ".gsd-t", "graph-search-gate.json"), JSON.stringify({}));
+    assert.strictEqual(runGuard(root, "grep -rn 'function handleFoo(' src/").decision, "allow", "a file that does not say enabled:true is not on");
+    fs.writeFileSync(path.join(root, ".gsd-t", "graph-search-gate.json"), JSON.stringify({ enabled: true }));
+    assert.strictEqual(runGuard(root, "grep -rn 'function handleFoo(' src/").decision, "deny");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test("M117: a disabled gate is a written decision, not an absence", () => {

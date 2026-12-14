@@ -809,6 +809,7 @@ module.exports = {
   getRecord,
   contentHash,
   enumerateFiles,
+  loadPathAliases,
   PARSED_EXTS,
   SKIP_DIRS,
 };

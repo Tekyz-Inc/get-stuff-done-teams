@@ -9,6 +9,10 @@ rework failed. In past runs, most user corrections were facts the user already h
 rules re-derived wrong, live behavior asserted from a saved file. So: **read first, ask before you
 reason.**
 
+**When it is worth running:** the work has more than one reasonable design, reaches across several parts
+of the system, or would be costly to redo. For a bug fix or a change that follows an existing pattern,
+say so in one line and build instead.
+
 ## Arguments
 
 `$ARGUMENTS` = the target: a plain-English description, a file/dir path, or "the current plan".
@@ -20,9 +24,10 @@ Empty → ask what to assess.
 
 ## Step 1: Read first
 
-- Read the target, its callers and its tests. Use `gsd-t graph` (`who-calls`, `who-imports`,
-  `body`, `who-uses <table>`) for every structural question. Missing graph → build it
-  (`gsd-t graph index`). Broken graph → HALT.
+- Read the target, its callers and its tests. `gsd-t graph` (`who-calls`, `who-imports`,
+  `blast-radius`, `body`, `who-uses <table>`) and a plain search both answer structural
+  questions; check an empty graph answer with a search before relying on it. A graph query
+  that reports the graph broken → HALT and say so, so it gets fixed.
 - **Harvest the standing rules — never re-derive them:** project `CLAUDE.md`, `~/.claude/CLAUDE.md`,
   `.gsd-t/pseudocode/PseudoCode-*.md` for the area (its `## The rules`), and recent
   `.gsd-t/progress.md` Decision Log entries touching these files.

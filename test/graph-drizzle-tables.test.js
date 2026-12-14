@@ -49,6 +49,7 @@ function materialize() {
   };
   walk(dir);
   fs.mkdirSync(path.join(dir, '.gsd-t'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.gsd-t', 'graph-search-gate.json'), JSON.stringify({ enabled: true })); // the guard is opt-in
   return dir;
 }
 

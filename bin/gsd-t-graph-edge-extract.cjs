@@ -92,14 +92,17 @@ function ensureParsers() {
 function getGrammar(ext) {
   switch (ext) {
     case '.ts':
-    case '.mjs':
-    case '.cjs':
       return tsAvailable ? TSGrammars.typescript : null;
+    // JavaScript files may hold JSX whatever their extension. The plain TypeScript grammar
+    // cannot read it: App.js lost every component after its first JSX block and every call
+    // made inside JSX, with no error. The TSX grammar reads plain JavaScript too.
+    // [RULE] javascript-parsed-with-the-jsx-grammar
     case '.tsx':
     case '.jsx':
-      return tsAvailable ? TSX : null;
     case '.js':
-      return tsAvailable ? TSGrammars.typescript : null;
+    case '.mjs':
+    case '.cjs':
+      return tsAvailable ? TSX : null;
     case '.py':
       return pythonAvailable ? Python : null;
     default:
@@ -1372,7 +1375,8 @@ function walkTSJS(rootNode, relPath, entities, edges) {
     }
 
     // ── function_declaration ──────────────────────────────────────────────
-    if (t === 'function_declaration' || t === 'function') {
+    // [RULE] generator-function-is-a-function-entity
+    if (t === 'function_declaration' || t === 'generator_function_declaration' || t === 'function') {
       const nameNode = node.childForFieldName('name');
       if (nameNode) {
         const name = nameNode.text;

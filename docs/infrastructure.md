@@ -83,7 +83,7 @@ Real work happens in a worktree: `~/Worktrees/GSD-T/<branch>/` (v6 was built in 
 | SessionStart | `gsd-t-install-heal.js` | Restore missing project tools |
 | SessionStart | `gsd-t-changelog-check.js` | Log outside CLAUDE.md edits |
 | SessionStart | `gsd-t-worktree-check.js` | Remove finished worktrees no session has open; warn about unpushed / stale / merged-but-kept worktrees and integration branches ahead of main; stamp the owner session |
-| PreToolUse Bash\|Grep | `gsd-t-graph-search-guard.js` | Block structural code searches |
+| PreToolUse Bash\|Grep | `gsd-t-graph-search-guard.js` | Block structural code searches, in a project that turned the guard on |
 | PermissionRequest | `gsd-t-never-wait.js` | Answer every permission prompt NO (with a reason) while questions are off, so nothing waits on the user; plan-mode approval excepted; switch markers per session in `~/.claude/gsd-t-questions-on/` (12 h) |
 | PreToolUse AskUserQuestion | `gsd-t-no-questions.js` | Deny questions while off: use a cited source or park it under Left for you |
 | SubagentStart | `gsd-t-helper-brief.js` | Give every helper the never-wait rule |
@@ -114,7 +114,7 @@ Guard hooks run from `$(npm root -g)/@tekyzinc/gsd-t/scripts/`. Hooks from earli
 | `continue-here-*.md` | Pause checkpoints |
 | `fallbacks.json` | Approved fallbacks |
 | `graph-exclude.json` | Folders/globs the graph skips |
-| `graph-search-gate.json` | `{"enabled": false}` turns the search guard off for this project |
+| `graph-search-gate.json` | `{"enabled": true}` turns the search guard on for this project (it is off without the file) |
 
 ---
 

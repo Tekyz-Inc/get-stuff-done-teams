@@ -88,11 +88,12 @@ describe("insertGuardSection", () => {
 describe("migrateGuardWording", () => {
   const OLD = "# P\n\n# Destructive Action Guard (MANDATORY)\n\n**NEVER perform destructive or structural changes without explicit user approval.** This applies at ALL autonomy levels.\n\nBefore any of these actions, STOP and ask the user:\n- DROP TABLE\n";
 
-  it("rewrites the two old lines and nothing else", () => {
+  it("rewrites the old lines and nothing else", () => {
     const out = migrateGuardWording(OLD);
     assert.ok(!out.includes("ALL autonomy levels"));
     assert.ok(out.includes("questions off: skip the action and put it under Left for you"));
-    assert.ok(out.includes("# Destructive Action Guard (MANDATORY)"), "heading kept");
+    assert.ok(out.includes("# Destructive Action Guard\n"), "heading kept");
+    assert.ok(!out.includes("(MANDATORY)"), "without its emphasis word");
     assert.ok(out.endsWith("- DROP TABLE\n"), "the project's own list is untouched");
   });
 

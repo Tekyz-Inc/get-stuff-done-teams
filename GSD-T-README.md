@@ -23,7 +23,7 @@ Keep everything current with `/gsd-t-version-update-all` (or `npx @tekyzinc/gsd-
 Just ask Claude for what you want. There is no phase chain. The rules in `~/.claude/CLAUDE.md` apply every turn:
 
 - **Answer first, plain words, dated banner** on every reply.
-- **Graph before grep** for any question about code structure.
+- **A code graph** is there for questions about code structure; plain search works too.
 - **No fallbacks** without your approval — failures halt loudly.
 - **Destructive changes stop and ask** (dropping tables, deleting working code, swapping a framework).
 - **Docs, tests and the Decision Log** are updated in the same commit as the change.
@@ -32,7 +32,7 @@ Reach for a command when the work calls for it:
 
 | Situation | Command |
 |---|---|
-| Non-trivial design, before writing code | `/gsd-t-architect` |
+| A design with more than one reasonable answer, or costly to redo | `/gsd-t-architect` (optional) |
 | Risky change (security, money, permissions, data integrity, or just complex) | `/gsd-t-red-team` |
 | Project rules still name retired GSD-T commands | `/gsd-t-tidy-directives` (runs automatically after `gsd-t update` flags it) |
 | A failing test or runtime error | `/gsd-t-debug` |
@@ -67,7 +67,7 @@ gsd-t graph blast-radius src/billing.ts
 gsd-t graph who-uses invoices --writes
 ```
 
-If a search is blocked, the message names the graph query to run instead. If the graph is broken, Claude halts and says so — it never answers a structural question by grep.
+The graph is a tool, not a requirement: measured on three projects in December 2026, a plain search reached the same answers for about half the tokens, so the hook that blocked structural searches is now off unless a project turns it on (`.gsd-t/graph-search-gate.json` holding `{"enabled": true}`). A missing or broken index rebuilds itself once; still broken, Claude halts and says so.
 
 ## 8. Worktrees
 

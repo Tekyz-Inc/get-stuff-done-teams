@@ -10,7 +10,7 @@
 
 | Kept | Because a strong model still… |
 |---|---|
-| **Code graph** + search guard | answers "who calls this?" by grep, which matches text, not relationships |
+| **Code graph** (search guard opt-in) | multi-step structural questions ("what breaks three calls away", "what writes this table") that one search can't ask |
 | **No-fallback guard** | reaches for `catch`-and-continue, which hides real failures |
 | **Architect pass** (`/gsd-t-architect`) | builds the wrong thing correctly when nobody asks "is this the simplest design given what exists?" |
 | **Red team** (`/gsd-t-red-team`, opt-in) | shares its own blind spots when reviewing its own change |
