@@ -188,6 +188,7 @@ test('search guard: after an incomplete empty answer, the block names an allowed
   try {
     fs.mkdirSync(path.join(root, '.gsd-t', 'graphDB', 'logs'), { recursive: true });
     fs.writeFileSync(path.join(root, '.gsd-t', 'graphDB', 'graph.db'), '');
+    fs.writeFileSync(path.join(root, '.gsd-t', 'graph-search-gate.json'), JSON.stringify({ enabled: true })); // the guard is opt-in
     cli.writeIncompleteAnswerMarker(root, 'who-calls', 'helper', {
       complete: false,
       note: 'result may be incomplete — 1 file(s) parsed but not compiler-resolved',
@@ -212,6 +213,7 @@ test('search guard: no marker → message unchanged (no path-forward section)', 
   try {
     fs.mkdirSync(path.join(root, '.gsd-t', 'graphDB', 'logs'), { recursive: true });
     fs.writeFileSync(path.join(root, '.gsd-t', 'graphDB', 'graph.db'), '');
+    fs.writeFileSync(path.join(root, '.gsd-t', 'graph-search-gate.json'), JSON.stringify({ enabled: true })); // the guard is opt-in
     const r = spawnSync(process.execPath, [GUARD], {
       input: JSON.stringify({ tool_name: 'Bash', cwd: root, tool_input: { command: 'grep -rn helper src/' } }),
       encoding: 'utf8',

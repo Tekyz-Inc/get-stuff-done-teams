@@ -4,9 +4,9 @@
 
 Claude plans, builds and tests directly. GSD-T supplies what a strong model still gets wrong on its own:
 
-- **Code graph** — structural questions (who calls this, what breaks if I change it) are answered from an index, not by grep. A hook enforces it.
+- **Code graph** — an index that answers structural questions (who calls this, what breaks if I change it, what writes this table) and repairs itself. A hook that blocks plain structural searches is available per project.
 - **No fallbacks** — code that quietly continues after a failure is blocked unless you approved it.
-- **Architect + red team** — a design pass before building, and an independent attack on risky changes.
+- **Architect + red team** — an optional design pass for work with real design choices, and an independent attack on risky changes.
 - **Worktrees** — one session per working tree, provisioned so it actually runs.
 - **Environments registry** — connection details written down once, never guessed, never holding a secret.
 - **Demo videos** — the narrated walkthrough pipeline Tekyz uses every week.
@@ -72,7 +72,7 @@ Planning, building and testing have no command — Claude does them directly, un
 
 | Hook | When | What it does |
 |---|---|---|
-| **Graph search guard** | before Bash / Grep | Blocks a search that asks a structural code question and names the `gsd-t graph` query to run instead. Missing graph also blocks (with `gsd-t graph index`). Searches over `.md`, `.json`, `.sql`, config and prose run normally. Opt out per project only by writing `.gsd-t/graph-search-gate.json` `{"enabled": false}`. |
+| **Graph search guard** | before Bash / Grep | Blocks a search that asks a structural code question and names the `gsd-t graph` query to run instead. Missing graph also blocks (with `gsd-t graph index`). Searches over `.md`, `.json`, `.sql`, config and prose run normally. **Off unless a project turns it on** by writing `.gsd-t/graph-search-gate.json` `{"enabled": true}` (a 2026-12-14 measurement found plain search reached the same answers as the forced graph for about half the tokens). |
 | **Build-speed guard** | before Bash, plus after Bash to record | Blocks re-running a Playwright run that failed when no project file has changed since (read the error and screenshot first); after a whole-config failure, blocks the next whole-config run until a narrower one (named specs, `--last-failed`) passes; blocks foreground sleep loops longer than a minute (run them in the background). Outcomes come from Playwright's own summary line; a run whose summary was not seen is never blocked. State: `~/.claude/gsd-t-e2e/`. |
 | **No-fallback guard** | before Write / Edit | Denies a write that adds an unapproved fallback (code that continues after a failure). Approvals live in `.gsd-t/fallbacks.json`. |
 | **Date guard** | before Write / Edit | Blocks timestamps more than ±5 minutes off the live clock. |

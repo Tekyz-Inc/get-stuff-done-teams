@@ -2,8 +2,10 @@
 /**
  * gsd-t-graph-search-guard.js
  *
- * M117 - PreToolUse hook on Bash and Grep. Blocks a search that asks a
+ * M117 - PreToolUse hook on Bash and Grep. In a project that has turned it on
+ * (.gsd-t/graph-search-gate.json {"enabled": true}), blocks a search that asks a
  * structural question about code, and names the graph command that answers it.
+ * Off everywhere else: see isEnabled() for the measurement behind that.
  *
  * [RULE] search-guard-blocks-structural-code-search
  * [RULE] search-guard-unclear-blocks-never-allows
@@ -92,12 +94,19 @@ class ConfigUnreadable extends Error {}
 /**
  * Is the guard switched on for this project?
  * An unreadable settings file throws - assuming "on" or "off" would be a guess
- * about what the project wanted. Only an ABSENT file means on, because absence
- * is unambiguous.
+ * about what the project wanted. An ABSENT file means off.
+ *
+ * Off by default since 2026-12-14. The guard was on everywhere on the belief that the graph
+ * answers structural questions better than a search does. Measured that day on three projects
+ * (Tekyz-CRM, binvoice, ATOS-V2; 36 questions; Fable 5.2): plain search and the forced graph
+ * gave the same 446 files, and the forced graph took about twice the tokens, because the
+ * session had to re-check graph answers that were empty and wrong. A project that wants the
+ * guard writes {"enabled": true}.
+ * [RULE] search-guard-is-opt-in-per-project
  */
 function isEnabled(projectDir) {
   const p = path.join(projectDir, ".gsd-t", "graph-search-gate.json");
-  if (!fs.existsSync(p)) return true;
+  if (!fs.existsSync(p)) return false;
   let raw;
   try {
     raw = fs.readFileSync(p, "utf8");
@@ -105,7 +114,7 @@ function isEnabled(projectDir) {
     throw new ConfigUnreadable(p + " could not be read: " + e.message);
   }
   const cfg = JSON.parse(raw);
-  return cfg.enabled !== false;
+  return cfg.enabled === true;
 }
 
 // --- Command parsing -------------------------------------------------------

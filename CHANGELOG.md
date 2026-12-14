@@ -2,6 +2,41 @@
 
 All notable changes to GSD-T are documented here. Updated with each release.
 
+## [6.12.10] - 2026-12-14
+
+### Changed — the code graph is a tool, not a requirement; its wrong answers are fixed
+
+Anthropic's "Unhobbling agent harnesses" (2026-12-08, https://claude.dev/blog/unhobbling-agent-harnesses/) says to keep a narrow tool only when it enforces a boundary or testing shows it is useful, and to measure before deciding. The search guard forced every structural question through the graph, and that had never been measured.
+
+**The measurement** (2026-12-14, Fable 5.2, one headless session per run, copies of three real projects, 12 questions each: 8 "which files use this function", 4 "which files import this file"):
+
+| Project | Run | Files named | Tool calls | Time | Tokens (all kinds) |
+|---|---|---|---|---|---|
+| Tekyz-CRM | plain search | 80 | 5 | 53 s | 217,803 |
+| Tekyz-CRM | graph, guard on | 80 (the same) | 40 | 176 s | 1,234,561 |
+| binvoice | plain search | 50 | 5 | 101 s | 266,072 |
+| binvoice | graph, guard on | 50 (the same) | 12 | 103 s | 561,653 |
+| ATOS-V2 | plain search | 316 | 16 | 284 s | 1,274,627 |
+| ATOS-V2 | graph, guard on | 316 (the same) | 26 | 388 s | 1,909,603 |
+
+Both runs named the same 446 files, so neither was more accurate; the graph runs took 2.1 times the tokens. One query per question with nothing checking it, the graph named 203 of the 446 (12 of 80, 45 of 50, 146 of 316): the sessions reached the right answer by re-checking it. Limits of the measurement: one run per arm; a file both runs missed is invisible; no multi-step question ("what breaks three calls away") was asked, which is where an index should do best.
+
+- **The search guard is off unless a project turns it on** (`.gsd-t/graph-search-gate.json` holding `{"enabled": true}`). It was on everywhere.
+- **The global rule** is now "Code Graph — a tool, not a requirement": what the graph answers, that an empty answer is checked with a search, the known gaps, and how to turn the guard on. The graph still repairs itself.
+- **Graph answers fixed** (self-scan TD-302 to TD-306, and two more found while fixing them):
+  - A file edited after the index keeps its import shortcuts resolved and its accuracy label honest.
+  - A call through a required module (`util.add()` after `const util = require('./util')`) is linked to the function. `who-calls deriveProjectRoot` on this repo went from 0 callers to 5.
+  - JSX in a `.js` file is parsed; components after the first JSX block and calls inside JSX are no longer lost.
+  - Generator functions (`function* name`) are indexed as functions.
+  - `graph query dangling` reports only an import written as a relative path that leads to no file, and a call whose target name is gone from its file. On this repo: 5,763 entries before, 0 after.
+  - `dead-code` and `test-impl --inverse` find callers the compiler resolved.
+- **Known graph gaps, not fixed here:** a component rendered as JSX is not recorded as a use; Python imports are not indexed; an import shortcut defined in a settings file below the top folder is not resolved, and `who-imports` then answers an empty list marked complete.
+- **The global rules block** loses its emphasis words and gains reasons; the worktree section is four bullets; 13,939 characters became 12,724.
+- **`/gsd-t-architect` is optional**: worth running when the work has more than one reasonable design, spans several parts of the system, or would be costly to redo.
+- The project guard heading is `# Destructive Action Guard`, without "(MANDATORY)"; `gsd-t update` rewrites the old heading where it matches exactly.
+
+Behaviour changes: structural searches are no longer blocked unless the project opts in; `graph query dangling` and `dead-code` return far fewer entries.
+
 ## [6.11.10] - 2026-12-09
 
 ### Changed — the scan is rebuilt; the graph repairs itself

@@ -19,7 +19,7 @@
 ### Everyday change
 
 1. Claude reads the request, the project CLAUDE.md and the relevant docs.
-2. Non-trivial design → `/gsd-t-architect` → PseudoCode plan → user approves direction.
+2. Design with real choices (more than one reasonable answer, several parts of the system, costly to redo) → `/gsd-t-architect` → PseudoCode plan → user approves direction. Clear path → skip it and build.
 3. Claude builds and tests directly. Structural questions go through `gsd-t graph`.
 4. Risky change → `/gsd-t-red-team` → fix CRITICAL/HIGH, re-attack (two rounds max).
 5. Commit with docs, tests and a timestamped Decision Log line in the same commit.
@@ -28,7 +28,7 @@
 
 1. `/gsd-t-debug "<symptom>"` is a plain command: the session follows its steps itself, with no Workflow.
 2. Reproduce: run the failing test or trigger the error and capture the output. No reproduction → stop and say what was tried.
-3. Graph localize: `blast-radius`, `who-calls`, `who-imports`, `body` for the failing area. Missing graph → `gsd-t graph index`; broken graph → halt and say so; no grep fallback.
+3. Localize: `gsd-t graph blast-radius`, `who-calls`, `who-imports`, `body` for the failing area, or a plain search. A missing graph builds itself; a broken graph → halt and say so.
 4. Cycle 1: one root-cause hypothesis → smallest fix → rerun the reproduction and the affected tests.
 5. Cycle 2 (only if cycle 1 failed): a different hypothesis, or why the first fix was incomplete.
 6. Still failing → halt: report the symptom, both hypotheses, what each fix changed and why it failed, and what to check next. No third cycle.

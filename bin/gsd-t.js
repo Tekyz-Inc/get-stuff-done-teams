@@ -59,14 +59,17 @@ const CHANGELOG_URL = "https://github.com/Tekyz-Inc/get-stuff-done-teams/blob/ma
 // Destructive Action Guard — injected into project CLAUDE.md files by doUpdateAll.
 // The wording follows the global guard: with questions off the action is skipped and listed
 // for the user. The pre-2026-12-09 wording ("STOP and ask … at ALL autonomy levels") contradicted
-// that; migrateGuardWording() rewrites those two lines, and only when they match exactly.
+// that; migrateGuardWording() rewrites those lines, and only when they match exactly.
 const GUARD_OLD_LINES = [
   "**NEVER perform destructive or structural changes without explicit user approval.** This applies at ALL autonomy levels.",
   "Before any of these actions, STOP and ask the user:",
+  "# Destructive Action Guard (MANDATORY)",
 ];
 const GUARD_NEW_LINES = [
   "**Don't make destructive or structural changes without the user's explicit approval.** The global guard in `~/.claude/CLAUDE.md` applies; this list names the cases.",
   "Before any of these actions, stop and ask the user (questions off: skip the action and put it under Left for you):",
+  // The heading's "(MANDATORY)" is an emphasis word: it adds weight, not information.
+  "# Destructive Action Guard",
 ];
 function migrateGuardWording(content) {
   let out = content;
@@ -78,7 +81,7 @@ function migrateGuardWording(content) {
 const GUARD_SECTION = [
   "",
   "",
-  "# Destructive Action Guard (MANDATORY)",
+  GUARD_NEW_LINES[2],
   "",
   GUARD_NEW_LINES[0],
   "",
@@ -1892,7 +1895,7 @@ function updateProjectClaudeMd(claudeMd, projectName) {
     if (migrated === content) return false;
     if (isSymlink(claudeMd)) throw new Error(`Refusing to write ${claudeMd} — it is a symlink`);
     fs.writeFileSync(claudeMd, migrated);
-    success(`${projectName} — Destructive Action Guard wording updated (questions-off rule)`);
+    success(`${projectName} — Destructive Action Guard wording updated`);
     return true;
   }
 

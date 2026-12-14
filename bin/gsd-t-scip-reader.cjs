@@ -289,6 +289,37 @@ function readScipBuffer(buf, reroot) {
     }
   }
 
+  // Between the passes: a CommonJS export is a property of its own. `module.exports = { add }`
+  // defines the property `add0:` and, on the same line, refers to the function `add().`;
+  // `util.add(1, 2)` in another file then refers to the PROPERTY, never to the function. Without
+  // this link every call through a required module resolved to nothing while the file was
+  // still labelled compiler-accurate, and who-calls answered a clean empty list.
+  // A property is linked only to a repo function of the same name referenced on its own line.
+  // [RULE] exported-property-resolves-to-the-function-it-exports
+  const propertyToDef = new Map();        // property symbol → funcId (relPath#name)
+  for (const doc of docs) {
+    const rawPath = documentPath(buf, doc);
+    if (!rawPath || isBuildOutputPath(rawPath)) continue;
+    const propertyDefs = [];              // { symbol, line, descriptor }
+    const funcRefs = [];                  // { funcId, name, line }
+    for (const occ of documentOccurrences(buf, doc)) {
+      if (!occ.range.length) continue;
+      const isDef = (occ.symbol_roles & SYMBOL_ROLE_DEFINITION) !== 0;
+      if (isDef) {
+        if (funcNameFromSymbol(occ.symbol)) continue;
+        const cut = Math.max(occ.symbol.lastIndexOf('/'), occ.symbol.lastIndexOf('#'));
+        propertyDefs.push({ symbol: occ.symbol, line: occ.range[0], descriptor: occ.symbol.slice(cut + 1) });
+      } else {
+        const funcId = symbolToDef.get(occ.symbol);
+        if (funcId) funcRefs.push({ funcId, name: funcId.split('#')[1], line: occ.range[0] });
+      }
+    }
+    for (const p of propertyDefs) {
+      const target = funcRefs.find((r) => r.line === p.line && p.descriptor.startsWith(r.name) && /^\d*:$/.test(p.descriptor.slice(r.name.length)));
+      if (target) propertyToDef.set(p.symbol, target.funcId);
+    }
+  }
+
   // Second pass: collect every REFERENCE occurrence per file, resolved to the def.
   // A reference is kept whatever scope encloses it — named function, anonymous
   // route handler, or top-level callback. The CALLER identity comes from the
@@ -305,9 +336,12 @@ function readScipBuffer(buf, reroot) {
       if (occ.range.length >= 2) positions.add(scipPositionKey(occ.range[0], occ.range[1]));
       const isDef = (occ.symbol_roles & SYMBOL_ROLE_DEFINITION) !== 0;
       if (isDef) continue;                       // refs only
-      const name = funcNameFromSymbol(occ.symbol);
-      if (!name) continue;                        // only callable references
-      const funcId = symbolToDef.get(occ.symbol); // resolve to the def
+      let funcId = propertyToDef.get(occ.symbol); // an exported property → the function it exports
+      if (!funcId) {
+        const name = funcNameFromSymbol(occ.symbol);
+        if (!name) continue;                      // only callable references
+        funcId = symbolToDef.get(occ.symbol);     // resolve to the def
+      }
       if (!funcId) continue;                      // external/unresolvable → skip (stays floor)
       const line = occ.range.length ? occ.range[0] : null;
       refs.push({ symbol: occ.symbol, funcId, line });

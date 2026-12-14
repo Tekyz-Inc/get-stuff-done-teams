@@ -118,7 +118,9 @@ function makeOrphanDanglingFixture() {
         { funcId: "dangling-src.ts#danglingCaller@1", name: "danglingCaller", kind: "FUNCTION", file: "dangling-src.ts", tier: "compiler-accurate" },
       ],
       edges: [
-        { kind: "IMPORT", src: "dangling-src.ts", dst: "deleted-target.ts" },           // dangling IMPORT
+        // `relative: true` is what the store loader sets on an import written as a relative path
+        // (`./deleted-target`) — the only kind that can dangle; a package import never does.
+        { kind: "IMPORT", src: "dangling-src.ts", dst: "deleted-target.ts", relative: true }, // dangling IMPORT
         { kind: "CALL",   src: "dangling-src.ts#danglingCaller@1", dst: "deleted-target.ts#deletedFn@1" }, // dangling CALL
         { kind: "CALL",   src: "dangling-src.ts#danglingCaller@1", dst: "UNRESOLVED#bar" }, // UNRESOLVED sentinel — NOT dangling
       ],

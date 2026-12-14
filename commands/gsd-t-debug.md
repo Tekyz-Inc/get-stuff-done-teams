@@ -12,16 +12,16 @@ If you cannot reproduce it, stop. Report what you ran and what happened instead.
 
 ## Step 2: Localize with the code graph
 
-Answer structural questions with the graph, not with grep:
+Find what the failing code reaches and what reaches it. The graph answers in one call:
 
 - `gsd-t graph blast-radius <file>` — what the failing file reaches and what depends on it
 - `gsd-t graph who-calls <symbol>` — the callers of the failing function
 - `gsd-t graph who-imports <file>` — the files that import it
 - `gsd-t graph body <fn>` — the function's source, with its imports and callers
 
-If the graph is missing, build it with `gsd-t graph index` and run the query again. If it is broken (the build fails, or queries still fail after it), halt and say so, with the error; `gsd-t graph status` shows its state. Do not grep for callers or imports in its place.
+A missing graph builds itself on the first query (`gsd-t graph index` does it by hand). If it is broken (the build fails, or queries still fail after it), halt and say so, with the error, so it gets fixed; `gsd-t graph status` shows its state.
 
-Grep is for text the graph does not index: error strings, config, `.md`, `.json`, `.sql`.
+A plain search answers the same questions and is the right tool for text the graph does not index: error strings, config, `.md`, `.json`, `.sql`. Check an empty graph answer with a search before relying on it: the graph does not record a component rendered as JSX, or Python imports.
 
 ## Step 3: Fix, in at most two cycles
 

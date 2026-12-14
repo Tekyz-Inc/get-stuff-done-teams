@@ -40,8 +40,8 @@ rules, the suite result, the chosen categories with their reasons, the run comma
 > **Rules**
 > - Report only what you reproduced: *"I did X, expected Y, got Z"* plus the command or test that
 >   proves it. An unreproduced concern is not a bug; style is not a bug.
-> - Use `gsd-t graph` (who-calls, who-imports, body, who-uses) to find every caller and data path
->   the change reaches. Don't grep for structure.
+> - Find every caller and data path the change reaches, with `gsd-t graph` (who-calls, who-imports,
+>   blast-radius, body, who-uses) or a plain search. Check an empty graph answer with a search.
 > - Write zero feature code. You may write tests or scripts that demonstrate a bug.
 > - The full suites already ran (result above). Don't re-run them; run single tests or your own
 >   repro scripts.

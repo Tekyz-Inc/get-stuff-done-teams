@@ -478,6 +478,18 @@ function buildScipResolver(repoRoot, opts = {}) {
       if (!isCall || !dst.startsWith('UNRESOLVED#')) return edge;
       const calleeName = dst.slice('UNRESOLVED#'.length);
       const funcId = nameToFuncId.get(calleeName);
+      if (!funcId && calleeName.includes('.')) {
+        // A member call is stored whole ("_resolver.deriveProjectRoot") while SCIP names the
+        // function by its last segment, so the lookup above never matched one. Take the last
+        // segment only when SCIP has a reference to that name on the same line of this file.
+        // [RULE] member-call-resolved-by-last-segment-confirmed-on-line
+        const last = calleeName.split('.').pop();
+        const hit = refs.find((r) => r.line === edge.line - 1 && r.funcId.split('#')[1] === last);
+        if (hit) {
+          resolved++;
+          return { ...edge, target: hit.funcId, dst: hit.funcId, scipResolved: true };
+        }
+      }
       if (!funcId) { // still unresolved → stays floor
         // A member call is stored as its whole expression ("(x as any).run") at the
         // column where the expression starts; the repo name it may reach is the last

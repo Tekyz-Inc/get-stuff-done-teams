@@ -166,13 +166,15 @@ test("consumers that classify a graph failure route it through the ONE shared cl
 
 // /gsd-t-debug is a plain command (no workflow): the session reads the graph itself, so the
 // same rule is asserted against the command text.
-test("[RULE] the debug command builds a missing graph, halts on a broken one, and never greps for structure", () => {
+test("[RULE] the debug command builds a missing graph, halts on a broken one, and checks an empty answer", () => {
   const cmd = fs.readFileSync(path.join(REPO, "commands", "gsd-t-debug.md"), "utf8");
   const graphStep = cmd.split(/^## /m).find((s) => /code graph/i.test(s.split("\n")[0]));
   assert.ok(graphStep, "the command has a step that localizes with the code graph");
   assert.match(graphStep, /missing[^.]*gsd-t graph index/i, "a missing graph is built with gsd-t graph index");
   assert.match(graphStep, /broken[^.]*\bhalt\b/i, "a broken graph halts");
-  assert.match(graphStep, /(not|never)\s+(with\s+)?grep|do not grep/i, "structure is not answered with grep");
+  // 2026-12-14: search is allowed beside the graph (measured equal, cheaper). What stays is that
+  // a broken graph is reported, not worked around, and an empty answer is not taken as proof.
+  assert.match(graphStep, /Check an empty graph answer with a search/, "an empty graph answer is checked");
   for (const line of graphStep.split("\n")) {
     if (/\bgrep\b/i.test(line) && /fall\s*back|fallback|instead use|otherwise/i.test(line)) {
       assert.fail(`the debug command offers grep as a fallback: ${line.trim()}`);
