@@ -25,7 +25,7 @@ function install(h) {
 const envOf = (h) => JSON.parse(fs.readFileSync(path.join(h, '.claude', 'settings.json'), 'utf8')).env || {};
 
 test('pins point at the newest Sonnet and Haiku', () => {
-  assert.deepStrictEqual(PINS, { ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-5-5', ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5-5' });
+  assert.deepStrictEqual(PINS, { ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-5-6', ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5-5' });
 });
 
 test('fresh install sets both aliases and keeps other env keys', () => {
@@ -33,7 +33,7 @@ test('fresh install sets both aliases and keeps other env keys', () => {
   try {
     install(h);
     const env = envOf(h);
-    assert.strictEqual(env.ANTHROPIC_DEFAULT_SONNET_MODEL, 'claude-sonnet-5-5');
+    assert.strictEqual(env.ANTHROPIC_DEFAULT_SONNET_MODEL, 'claude-sonnet-5-6');
     assert.strictEqual(env.ANTHROPIC_DEFAULT_HAIKU_MODEL, 'claude-haiku-5-5');
     assert.strictEqual(env.MY_FLAG, '1');
   } finally { fs.rmSync(h, { recursive: true, force: true }); }

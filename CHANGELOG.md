@@ -2,6 +2,16 @@
 
 All notable changes to GSD-T are documented here. Updated with each release.
 
+## [6.12.11] - 2026-12-21
+
+### Changed — the "sonnet" shortcut now points at Claude Sonnet 5.6
+
+Sonnet 5.6 shipped on 2026-12-21 (https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6). GSD-T sets Claude Code's alias for "sonnet" so an older Claude Code build cannot map it to an older model; that alias moves from `claude-sonnet-5-5` to `claude-sonnet-5-6`. Haiku stays on `claude-haiku-5-5`: there is no Haiku 5.6 yet. A value you set yourself is still left alone.
+
+- `bin/gsd-t.js`: `MODEL_PINS.ANTHROPIC_DEFAULT_SONNET_MODEL` is `claude-sonnet-5-6`
+- `examples/settings.json`: the same value
+- `test/model-pins.test.js`: expects the new value
+
 ## [6.12.10] - 2026-12-14
 
 ### Changed — the code graph is a tool, not a requirement; its wrong answers are fixed

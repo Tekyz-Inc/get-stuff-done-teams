@@ -1443,7 +1443,7 @@ async function doInstall(opts = {}) {
 // and leaves alias routing alone on Bedrock / Vertex / Foundry / a custom
 // endpoint, where model ids differ. Update MODEL_PINS when a new model ships.
 const MODEL_PINS = {
-  ANTHROPIC_DEFAULT_SONNET_MODEL: "claude-sonnet-5-5",
+  ANTHROPIC_DEFAULT_SONNET_MODEL: "claude-sonnet-5-6",
   ANTHROPIC_DEFAULT_HAIKU_MODEL: "claude-haiku-5-5",
 };
 const MODEL_PINS_FILE = path.join(CLAUDE_DIR, ".gsd-t-model-pins.json");
