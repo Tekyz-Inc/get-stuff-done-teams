@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+// Lists work that exists only on this computer: commits on no remote, and
+// uncommitted files in other worktrees. Exit 1 when there is any.
+//   --warn   session-start form: same list, always exit 0
+"use strict";
+const { spawnSync } = require("child_process");
+
+function git(args, cwd = process.cwd()) {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw new Error(`git ${args[0]}: ${r.stderr.trim()}`);
+  return r.stdout.trim();
+}
+const lines = (s) => s.split("\n").filter(Boolean);
+
+function findWork() {
+  const found = [];
+  if (!git(["remote"])) return ["this project has no remote: nothing in it is backed up"];
+  if (git(["log", "-1", "--format=%h", "--branches", "--not", "--remotes"])) {
+    for (const b of lines(git(["for-each-ref", "refs/heads", "--format=%(refname:short)"]))) {
+      const n = Number(git(["rev-list", "--count", `refs/heads/${b}`, "--not", "--remotes"]));
+      if (n) found.push(`${b}: ${n} commit(s) not pushed`);
+    }
+  }
+  const here = git(["rev-parse", "--show-toplevel"]);
+  for (const block of git(["worktree", "list", "--porcelain"]).split("\n\n")) {
+    const dir = block.match(/^worktree (.+)$/m)[1];
+    if (dir === here || /^(?:bare|prunable)\b/m.test(block)) continue;
+    const dirty = lines(git(["status", "--porcelain"], dir)).length;
+    if (dirty) found.push(`${dir}: ${dirty} uncommitted file(s)`);
+    if (/^detached$/m.test(block)) {
+      const n = Number(git(["rev-list", "--count", "HEAD", "--not", "--branches", "--remotes"], dir));
+      if (n) found.push(`${dir}: ${n} commit(s) on no branch`);
+    }
+  }
+  return found;
+}
+
+const inRepo = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8" }).stdout.trim() === "true";
+const found = inRepo ? findWork() : [];
+if (found.length) console.log(["Work that exists only on this computer:", ...found].join("\n  "));
+process.exit(found.length && !process.argv.includes("--warn") ? 1 : 0);
