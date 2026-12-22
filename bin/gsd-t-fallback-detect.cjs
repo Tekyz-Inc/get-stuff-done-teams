@@ -9,9 +9,11 @@
  * [RULE] fallback-detect-trace-then-continue-is-a-fallback
  *
  * A fallback is anything that CONTINUES AFTER A FAILURE. This tool finds those
- * branches and checks each against the project's approval file
- * (.gsd-t/fallbacks.json). It makes no judgement about whether a fallback is
- * warranted — that is stage 3 (the judge), and ultimately the user's call.
+ * branches, in code and in plans, and checks each against the project's record
+ * (.gsd-t/fallbacks.json). The default is REMOVE. An entry clears a fallback
+ * when the user approved it, or when Claude confirmed it with evidence that the
+ * failure really happened: a file in the project whose words this tool checks.
+ * [RULE] fallback-suspect-until-proven
  *
  * ─── Usage ──────────────────────────────────────────────────────────────────
  *   node gsd-t-fallback-detect.cjs --text "<source>" --file <path> [--project <dir>]
@@ -73,7 +75,7 @@ const RULES = [
     // Calls that cannot fail meaningfully (string/array/number helpers, and
     // reading a caught error's message) are excluded by CALL_NOT_A_FAILURE.
     re: /\b(\w+(?:\.\w+)*)\s*\(([^()\n]*)\)\s*(?:\|\||\?\?)\s*(?!\s*(?:$|;))(?:['"`]|\{|\[|\d|\w+\b)/,
-    guard: (m) => !CALL_NOT_A_FAILURE.test(m[1]),
+    guard: (m, clean) => !CALL_NOT_A_FAILURE.test(m[1]) && !isYesNoLogic(clean, m) && !staysEmpty(clean, m),
   },
   {
     id: "shell-or-true",
@@ -105,7 +107,7 @@ const RULES = [
 // `deny(...)`, `halt(...)`, `fail(...)`, `block(...)` and `abort(...)` are the
 // named form of the same thing: the caller stops and says why. Treating those
 // as fallbacks would flag the very code that enforces this rule.
-const HALT_RE = /\b(?:throw\b|process\.exit\b|return\s+(?:null|false|undefined|\{\s*ok\s*:\s*false)|reject\(|assert\b|exitCode\s*=\s*[1-9]|(?:deny|halt|fail|block|abort|bail)\s*\()/;
+const HALT_RE = /\b(?:throw\b|process\.exit\b|=\s*\{\s*ok\s*:\s*false|return\s+(?:null|false|undefined|\{\s*ok\s*:\s*false)|reject\(|assert\b|exitCode\s*=\s*[1-9]|(?:deny|halt|fail|block|abort|bail)\s*\()/;
 
 // Calls whose "empty" result is a normal value, not a failure. A default after
 // one of these is not a fallback — `str.trim() || "none"` hides nothing.
@@ -114,6 +116,40 @@ const HALT_RE = /\b(?:throw\b|process\.exit\b|return\s+(?:null|false|undefined|\
 // hides nothing.
 const CALL_NOT_A_FAILURE =
   /(?:^|\.)(?:trim|toString|String|Number|parseInt|parseFloat|join|slice|substring|substr|replace|replaceAll|toLowerCase|toUpperCase|padStart|padEnd|concat|filter|map|split|charAt|repeat|normalize|valueOf|toFixed|keys|values|entries|basename|dirname|extname|relative|resolve|now|match|matchAll|includes|indexOf|lastIndexOf|search|test|exec|closest|querySelector|querySelectorAll|getAttribute|trimStart|trimEnd|flat|flatMap|at|pop|shift)$/;
+
+// `a(x) || b(x)` that asks a yes/no question or orders a sort supplies no stand-in
+// value. Of 99 blocks audited (Nov-Dec 2026) most were this. `??` is never yes/no.
+const YES_NO_CALL = /(?:^|\.)(?:(?:is|has|can|should)(?:[A-Z]\w*)?|startsWith|endsWith|some|every|contains|localeCompare)$/;
+
+function isYesNoLogic(clean, m) {
+  if (m[0].lastIndexOf("??") > m[0].lastIndexOf("||")) return false;
+  if (YES_NO_CALL.test(m[1])) return true;
+  const before = clean.slice(Math.max(0, m.index - 300), m.index);
+  // Negated, compared or subtracted on the left: `!f(x) ||`, `a !== f(x) ||`, `f(a) - f(b) ||`.
+  if (/(?:!|[=!]==?|[<>]=|(?<!=)>|<|-)\s*$/.test(before)) return true;
+  // Compared on the right: `f(x) || y === 2`.
+  const right = clean.slice(m.index + m[0].lastIndexOf("||") + 2);
+  if (/^\s*!?\w[\w.$[\]!?]*(?:\([^()]*\))?\s*(?:[=!]==?|[<>]=?)/.test(right)) return true;
+  // Inside the condition of an if / while.
+  let depth = 0;
+  for (let i = before.length - 1; i >= 0; i--) {
+    if (before[i] === ")") depth++;
+    else if (before[i] === "(") {
+      if (depth === 0) return /\b(?:if|while)\s*$/.test(before.slice(0, i));
+      depth--;
+    } else if (depth === 0 && /[;{}]/.test(before[i])) return false;
+  }
+  return false;
+}
+
+// "Not there" passed on as "not there" invents nothing: `find(x) ?? null`, and a
+// key a Map does not hold yet, `groups.get(k) ?? []`. A filled list is a stand-in.
+function staysEmpty(clean, m) {
+  const op = Math.max(m[0].lastIndexOf("||"), m[0].lastIndexOf("??"));
+  const right = clean.slice(m.index + op + 2);
+  if (/^\s*(?:null|undefined)\b/.test(right)) return true;
+  return /\.get$/.test(m[1]) && /^\s*\[\s*\]/.test(right);
+}
 
 // `return allow()` / `return skip()` hand back a DECISION, not a stand-in
 // value. A hook that decides "this write is not mine to judge" has invented
@@ -187,8 +223,13 @@ function readBaseline(projectDir) {
  * Match a finding to an approval by LOCATION + SHAPE, never by line number —
  * an ordinary edit above the fallback must not re-trigger it. Moving the
  * fallback to a different file DOES re-trigger, deliberately.
+ *
+ * A plan has no functions to name, so its entry quotes the plan's own line in
+ * `planText`; approving one line never clears the rest of the plan.
+ * An entry Claude confirmed itself clears nothing unless its evidence checks
+ * out; the reason is left on the finding so the refusal can say it.
  */
-function isApproved(finding, entries) {
+function isApproved(finding, entries, projectDir) {
   const rel = finding.file.replace(/\\/g, "/");
   return entries.some((e) => {
     const loc = String(e.location || "").replace(/\\/g, "/");
@@ -197,8 +238,52 @@ function isApproved(finding, entries) {
     if (!rel.endsWith(locFile)) return false;
     if (e.rule && e.rule !== finding.rule) return false;
     if (locSymbol && finding.symbol && locSymbol !== finding.symbol) return false;
+    if (finding.rule === "plan-describes-fallback" && !(e.planText && finding.text.includes(e.planText))) return false;
+    if (/^claude\b/i.test(String(e.approvedBy).trim())) {
+      const problem = !locSymbol && finding.symbol
+        ? `"location" must name the function (${locFile}#${finding.symbol})`
+        : evidenceProblem(e.evidence, projectDir);
+      if (problem) {
+        finding.rejected = `entry "${e.id}" does not count: ${problem}`;
+        return false;
+      }
+    }
     return true;
   });
+}
+
+// ─── Evidence for a fallback Claude confirmed itself ────────────────────────
+
+const MIN_QUOTE_WORDS = 3;
+
+// Plans and requirements: folders or files named plan(s), pseudocode, requirement(s).
+const PLAN_PATH_RE = /(?:^|[\/_. -])(?:plans?|pseudocode|requirements?)(?:[\/_. -]|$)/i;
+
+function isPlanPath(file) {
+  const p = String(file).replace(/\\/g, "/");
+  return /\.md$/i.test(p) && PLAN_PATH_RE.test(p);
+}
+
+const squash = (s) => s.replace(/\s+/g, " ").trim();
+
+/** What is wrong with the evidence, or "" when its words are really there. */
+function evidenceProblem(evidence, projectDir) {
+  if (!evidence || typeof evidence.file !== "string" || typeof evidence.quote !== "string") {
+    return 'it needs "evidence": { "file": "...", "quote": "exact words showing the failure happened" }';
+  }
+  const quote = squash(evidence.quote);
+  if (quote.split(" ").length < MIN_QUOTE_WORDS) return `the evidence quote is under ${MIN_QUOTE_WORDS} words`;
+  const full = path.resolve(projectDir, evidence.file);
+  if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return `evidence file not found: ${evidence.file}`;
+  const rel = path.relative(fs.realpathSync(projectDir), fs.realpathSync(full)).replace(/\\/g, "/");
+  if (rel.startsWith("../") || path.isAbsolute(rel)) return "the evidence file must be inside the project";
+  // Claude's own plans, notes and code saying it could fail prove nothing.
+  const ownNotes = rel.startsWith(".gsd-t/") && !rel.startsWith(".gsd-t/evidence/");
+  if (ownNotes || isPlanPath(rel) || SOURCE_EXT.has(path.extname(rel)) || path.basename(rel) === "CLAUDE.md") {
+    return `${rel} is a plan, note or code, not evidence that the failure happened`;
+  }
+  if (!squash(fs.readFileSync(full, "utf8")).includes(quote)) return `the quoted words are not in ${rel}`;
+  return "";
 }
 
 // ─── Source scanning ────────────────────────────────────────────────────────
@@ -321,7 +406,8 @@ function scanStructural(clean, file, findings) {
     // A push onto a list literally named for undelivered/failed/missing items
     // is how a loud report gets built.
     const recordsTheFailure =
-      /\b(?:notDelivered|failures?|errors?|missing|unrepairable|problems?|skipped)\b[^;\n]*\.push\s*\(/i.test(body);
+      /\b(?:notDelivered|failures?|errors?|missing|unrepairable|problems?|skipped)\b[^;\n]*\.push\s*\(/i.test(body) ||
+      /\.push\s*\(\s*\{[^}]*\b(?:error|failed|problem|unreadable)\s*:/i.test(body);
 
     const producesValue = !recordsTheFailure && (
       (/\breturn\s+(?!;)[\w'"`[{(]/.test(body) && !DECISION_CALL_RE.test(body)) || // return <something>
@@ -360,7 +446,7 @@ function scanStructural(clean, file, findings) {
     // clause, not a fallback.
     const returnsValue = /\breturn\s+(?!null\b|undefined\b|false\b|\[\s*\]|\{\s*\})[\w'"`[{]/.test(body);
     const assignsValue = varName
-      ? new RegExp(`\\b${varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*=\\s*(?!=)\\s*(?!null\\b|undefined\\b)[\\w'"\`[{]`).test(body)
+      ? new RegExp(`\\b${varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*=\\s*(?!=)\\s*(?!null\\b|undefined\\b|new\\s)[\\w'"\`[{]`).test(body)
       : false; // with no named variable we cannot tell a substitution from ordinary work
     if (!returnsValue && !assignsValue) continue;
 
@@ -407,7 +493,7 @@ function scanText(src, file) {
     const re = new RegExp(rule.re.source, rule.re.flags.includes("g") ? rule.re.flags : rule.re.flags + "g");
     let m;
     while ((m = re.exec(clean)) !== null) {
-      if (typeof rule.guard === "function" && !rule.guard(m)) continue;
+      if (typeof rule.guard === "function" && !rule.guard(m, clean)) continue;
       const line = lineOf(clean, m.index);
       // Don't double-report the same line from two rules.
       if (findings.some((f) => f.line === line && f.file === file)) continue;
@@ -427,23 +513,40 @@ function scanText(src, file) {
 // ─── Plan / contract prose scanning ─────────────────────────────────────────
 
 const PROSE_RE = [
-  { re: /\bfall(?:ing)?[ -]?back\b/i, what: "the plan describes a fallback" },
-  { re: /\bif (?:it |this )?fails?,? (?:then )?(?:we |just )?(?:use|try|default|substitute|assume|continue|proceed)\b/i, what: "the plan continues after a failure" },
-  { re: /\bdefaults? (?:to|back to)\b/i, what: "the plan substitutes a default" },
-  { re: /\botherwise,? (?:use|assume|default|substitute)\b/i, what: "the plan substitutes a value" },
+  { re: /\bfall(?:s|ing|en)?[ -]?backs?\b|\bfell back\b/i, what: "the plan describes a fallback" },
+  { re: /\bif\b[^.;]{0,60}\bfails?,? (?:then )?(?:we |just )?(?:use|try|default|substitute|assume|continue|proceed)\b/i, what: "the plan continues after a failure" },
+  { re: /\bdefaults? (?:to|back to)\b/i, needsFailure: true, what: "the plan substitutes a default" },
+  { re: /\botherwise,? (?:use|assume|default|substitute)\b/i, needsFailure: true, what: "the plan substitutes a value" },
   { re: /\bgracefully degrad\w+/i, what: "the plan degrades instead of stopping" },
   { re: /\bbest[ -]effort\b/i, what: "the plan accepts a partial result" },
   { re: /\bskip(?:s|ping)? (?:the |that )?(?:failed|missing|bad)\b/i, what: "the plan skips failed items and continues" },
-  { re: /\bpartial (?:result|success|invoice|record)\b/i, what: "the plan returns a partial result" },
+  { re: /\bpartial (?:result|success|invoice|record)\b/i, needsFailure: true, what: "the plan returns a partial result" },
   { re: /\blog (?:it |the error )?and continue\b/i, what: "the plan logs a failure and continues" },
 ];
+
+// "The list defaults to this week" is an ordinary setting; it is a fallback only
+// on a line that also speaks of something going wrong.
+const FAILURE_WORD = /\b(?:fail\w*|errors?|missing|unavailable|cannot|can't|couldn't|invalid|time[sd]?[ -]?out|unreachable|broken|offline|not found|unknown)\b/i;
+
+/** Does the sentence say there is NO fallback ("no fallback", "never falls back", "Fallbacks: none")? */
+function saysNone(line, start, matched) {
+  const before = line.slice(0, start).split(/[.;:,!?]/).pop();
+  const after = line.slice(start + matched.length);
+  const noun = /^fall[ -]?backs?$/i.test(matched);
+  if (/(?:\b(?:not|never|cannot)|n't)(?:\s+\w+ly)?\W*$/i.test(before)) return true;
+  if (noun && /\b(?:no|without|remov\w+|eliminat\w+|bann?\w*|delet\w+|avoid\w*|unapproved|unneeded)\b(?:\W+[\w-]+){0,2}\W*$/i.test(before)) return true;
+  if (noun && /^\W*(?:(?:is|are|was|were)\s+)?(?:none|removed|eliminated|banned|forbidden|not (?:allowed|needed))\b/i.test(after)) return true;
+  return noun && !/\w/.test(line.slice(0, start) + after); // a bare "## Fallbacks" heading
+}
 
 function scanPlan(text, file) {
   const findings = [];
   const lines = text.split(/\r?\n/);
   lines.forEach((line, i) => {
     for (const p of PROSE_RE) {
-      if (p.re.test(line)) {
+      if (p.needsFailure && !FAILURE_WORD.test(line)) continue;
+      const hits = [...line.matchAll(new RegExp(p.re.source, "gi"))];
+      if (hits.some((h) => !saysNone(line, h.index, h[0]))) {
         findings.push({
           rule: "plan-describes-fallback",
           what: p.what,
@@ -451,6 +554,7 @@ function scanPlan(text, file) {
           line: i + 1,
           symbol: "",
           snippet: line.trim().slice(0, 100),
+          text: line.trim(),
         });
         break;
       }
@@ -620,7 +724,7 @@ function main() {
 
   const preExisting = findings.filter(isPreExisting).length;
   const live = findings.filter((f) => !isPreExisting(f));
-  const unapproved = live.filter((f) => !isApproved(f, approvals.entries));
+  const unapproved = live.filter((f) => !isApproved(f, approvals.entries, projectDir));
   const approved = live.length - unapproved.length;
 
   const result = {
@@ -655,4 +759,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { scanText, scanPlan, readApprovals, isApproved, stripCommentsAndStrings };
+module.exports = { scanText, scanPlan, readApprovals, isApproved, isPlanPath, stripCommentsAndStrings };

@@ -42,7 +42,7 @@ Requirements for the v6 package. Requirements for the cut pipeline (milestone �
 |---|---|---|
 | REQ-H1 | Search guard is off unless the project turns it on; when on it blocks structural code searches, blocks unclear ones, blocks when the graph is missing; content searches over non-indexed files run | `m117-graph-search-guard` |
 | REQ-H2 | Retired 2026-11-28: the graph intercept, read intercept and graph use report hooks are no longer registered; install removes their `settings.json` entries and moves stray script copies to the dated backup | `graph-hooks-retired` |
-| REQ-H3 | Fallback guard denies unapproved fallbacks; errors halt, never allow | `m106-fallback-gate` |
+| REQ-H3 | Fallback guard denies a fallback in code or a plan unless the user approved it or its recorded evidence checks out; errors halt, never allow | `m106-fallback-gate` |
 | REQ-H4 | CLAUDE.md changelog records outside and Claude edits | `m110-claude-md-changelog` |
 | REQ-H5 | Auto-route emits `[GSD-T NOW]` and the Reader Contract every prompt | `m93-reader-contract-presence` |
 | REQ-H6 | Wrong-app guard: a prompt Haiku assigns to another registered app — judged with the session's recent conversation — is blocked with a red message and the prompt to paste there; `---` prefix skips it; a failed check blocks | `wrong-app-guard` |

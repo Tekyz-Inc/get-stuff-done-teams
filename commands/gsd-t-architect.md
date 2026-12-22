@@ -78,9 +78,10 @@ Answer each in order; any can kill or reshape the plan. "Am I sure?" is answered
 6. **Risk** — security, stability, scale. **Prove** any "it's handled elsewhere / heals later"
    claim instead of asserting it.
 7. **No fallback** — the design adds nothing that continues after a failure; where it can fail,
-   it HALTs. Also check whether an existing fallback *is* the bug. A fallback is proposed only if
-   the primary path fails often, for reasons outside our control, and stopping is worse than
-   degrading — with evidence for all three, as an open question for the user.
+   it HALTs. Also check whether an existing fallback *is* the bug. Strike handling for cases nobody
+   has hit (a 2 GB upload), without asking about them. A fallback stays only if
+   the failure really happens here, for reasons outside our control, and stopping is worse than
+   degrading — proven by a record of the failure and entered in `.gsd-t/fallbacks.json`.
 
 **Always check:** data left in limbo (quarantined "for later") · a legacy path left alive beside
 the new one (remove it in the same change) · two mechanisms doing one job (route to one) · how
@@ -100,6 +101,7 @@ it won't come out clean, the thinking isn't done — re-think, don't re-word.
 ```
 # Title
 One sentence of purpose.
+Fallbacks: none   (or each proven one, in a plain sentence)
 
 The flow — a nested plain-English decision tree:
   Learner taps Save

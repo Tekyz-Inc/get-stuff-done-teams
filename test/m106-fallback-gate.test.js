@@ -169,7 +169,8 @@ test("HOOK: a write adding the Marla fallback is denied", () => {
     },
   });
   assert.strictEqual(d.decision, "deny");
-  assert.match(d.reason, /never approved/);
+  assert.match(d.reason, /no proof it is needed/);
+  assert.match(d.reason, /Remove it/);
 });
 
 test("HOOK: the halt version is allowed", () => {
@@ -253,4 +254,146 @@ test("--scan outside a git repo filters nothing and says so", () => {
   const out = JSON.parse(r.stdout);
   assert.strictEqual(out.gitSourceFilter, false);
   assert.ok(out.findings.some((f) => /x\.cjs/.test(f.file)));
+});
+
+// ── Suspect until proven (David, 2026-12-21): a fallback is removed, in code and
+// in plans, unless Claude can show the failure really happened. ──────────────
+
+const MARLA = `function resolveAuthor(p){ const a=find(p); if(!a){ return lastSeller; } return a; }`;
+
+function confirmed(dir, over = {}) {
+  fs.mkdirSync(path.join(dir, ".gsd-t"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".gsd-t", "fallbacks.json"), JSON.stringify([{
+    id: "author", location: "author.js#resolveAuthor",
+    whatFails: "x", whyNotHalt: "x", whatItDoesInstead: "x", approvedBy: "claude",
+    evidence: { file: "logs/app.log", quote: "author lookup timed out" }, ...over,
+  }]));
+}
+function put(dir, rel, body) {
+  fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+  fs.writeFileSync(path.join(dir, rel), body);
+}
+
+test("Claude's own confirmation counts when the evidence words are really there", () => {
+  const dir = tmpProject();
+  put(dir, "logs/app.log", "12:01 ERROR author   lookup\ntimed out (vendor API)\n");
+  confirmed(dir);
+  assert.strictEqual(detect(MARLA, path.join(dir, "author.js"), dir).ok, true);
+});
+
+test("Claude's own confirmation is refused without real evidence", () => {
+  const quote = "author lookup timed out";
+  const cases = [
+    [{ evidence: undefined }, /it needs "evidence"/],
+    [{ evidence: { file: "logs/none.log", quote } }, /not found/],
+    [{ evidence: { file: "logs/app.log", quote: "words that are absent" } }, /not in logs/],
+    [{ evidence: { file: "logs/app.log", quote: "author" } }, /under 3 words/],
+    [{ evidence: { file: ".gsd-t/progress.md", quote } }, /plan, note or code/],
+    [{ evidence: { file: "docs/upload-plan.md", quote } }, /plan, note or code/],
+    [{ evidence: { file: "src/a.js", quote } }, /plan, note or code/],
+    [{ location: "author.js" }, /must name the function/],
+  ];
+  for (const [over, why] of cases) {
+    const dir = tmpProject();
+    for (const f of ["logs/app.log", ".gsd-t/progress.md", "docs/upload-plan.md", "src/a.js"]) {
+      put(dir, f, f === "logs/app.log" && over.evidence && over.evidence.quote.includes("absent") ? "nothing" : quote);
+    }
+    confirmed(dir, over);
+    const r = detect(MARLA, path.join(dir, "author.js"), dir);
+    assert.strictEqual(r.ok, false, JSON.stringify(over));
+    assert.match(r.findings[0].rejected, why);
+  }
+});
+
+function planWrite(dir, rel, content, tool = "Write", old) {
+  const file_path = path.join(dir, rel);
+  return guard({ tool_name: tool, cwd: dir, tool_input: tool === "Write" ? { file_path, content } : { file_path, old_string: old, new_string: content } });
+}
+
+test("HOOK: a fallback written into a plan is denied", () => {
+  const dir = tmpProject();
+  for (const rel of [".gsd-t/pseudocode/PseudoCode-Upload.md", "docs/requirements.md", "docs/stage-plans/upload.md"]) {
+    for (const line of ["If the upload fails, use the last saved copy.", "The page falls back to the cached list.", "Fallbacks: the cached list", "If not found fall back to the cache."]) {
+      assert.strictEqual(planWrite(dir, rel, `# Upload\n${line}\n`).decision, "deny", `${rel}: ${line}`);
+    }
+  }
+});
+
+test("HOOK: a plan that says there is no fallback, or sets an ordinary default, is allowed", () => {
+  const dir = tmpProject();
+  const text = "# Upload\nFallbacks: none\n## Fallbacks\nNo silent fallback here. The page never falls back to a cache.\nIt does not fall back.\nThe list defaults to this week.\nThe old fallback is removed.\n";
+  assert.strictEqual(planWrite(dir, ".gsd-t/pseudocode/PseudoCode-Upload.md", text).decision, "allow");
+});
+
+test("HOOK: other documents, and a branch folder named like a plan, are not plans", () => {
+  const root = tmpProject();
+  assert.strictEqual(planWrite(root, "docs/airplane-explanation.md", "It falls back to the cache.\n").decision, "allow");
+  const dir = path.join(root, "plan-x");
+  fs.mkdirSync(dir);
+  assert.strictEqual(planWrite(dir, "README.md", "It falls back to the cache.\n").decision, "allow");
+});
+
+test("HOOK: an edit that only carries an existing plan line along is allowed; a new one is not", () => {
+  const dir = tmpProject();
+  const rel = "docs/requirements.md";
+  const line = "It falls back to the cache.";
+  assert.strictEqual(planWrite(dir, rel, `${line}\nMore.`, "Edit", line).decision, "allow");
+  assert.strictEqual(planWrite(dir, rel, `${line}\nThen it falls back to disk.`, "Edit", line).decision, "deny");
+});
+
+test("clearing one plan line does not clear the rest of the plan", () => {
+  const dir = tmpProject();
+  put(dir, "logs/app.log", "author lookup timed out");
+  confirmed(dir, { location: "docs/plan.md", planText: "falls back to the cache" });
+  const p = path.join(dir, "docs/plan.md");
+  assert.strictEqual(detect("It falls back to the cache.\n", p, dir).ok, true);
+  assert.strictEqual(detect("It falls back to the cache.\nIt falls back to disk.\n", p, dir).unapproved, 1);
+});
+
+test("yes/no logic and sort order are not fallbacks (from the Nov-Dec 2026 audit)", () => {
+  const dir = tmpProject();
+  for (const src of [
+    "const a = q.has('open') || q.get('new') === '1'",
+    "if (!usable(el) || el.disabled) next()",
+    "const m = locked || !duplicable(b) || onDuplicate === undefined",
+    "rows.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)",
+    "rows.sort((x, y) => place(x) - place(y) || studentOf(x).localeCompare(studentOf(y)))",
+    "const c = text(html) !== text(old) || name !== t.name",
+    "if (byTrigger(r) || everyLiveRun()) start()",
+  ]) assert.strictEqual(detect(src, path.join(dir, "a.js"), dir).ok, true, src);
+});
+
+test("a stand-in value is still caught (negative control for the rule above)", () => {
+  const dir = tmpProject();
+  for (const src of [
+    "const own = getProp(PROP.ownAddress) || ''",
+    "const wait = r.headers.get('retry-after') || 3",
+    "const models = SOLO_MODELS.get(p.id) ?? [sample('Cessna 172S')]",
+    "const pick = (p) => find(p) || lastSeller",
+    "if (x) { y = find(p) || lastSeller }",
+    "save(find(p) || lastSeller)",
+  ]) assert.strictEqual(detect(src, path.join(dir, "a.js"), dir).ok, false, src);
+});
+
+test("absence passed on, a first-use cache and a reported error are not fallbacks", () => {
+  const dir = tmpProject();
+  for (const src of [
+    "const p = personById(e.pilot) ?? null",
+    "byPerson.set(id, [...(byPerson.get(id) ?? []), e])",
+    "function f(r){ let m = views.get(r); if (!m) { m = new Map(); views.set(r, m) } return m }",
+    "try { go() } catch (e) { out.push({ step, error: String(e) }) }",
+  ]) assert.strictEqual(detect(src, path.join(dir, "a.js"), dir).ok, true, src);
+  for (const src of [
+    "const list = loadItems(id) ?? []",
+    "try { go() } catch (e) { out.push(lastItem) }",
+    "function f(r){ let m = find(r); if (!m) { m = defaultSeller } return m }",
+  ]) assert.strictEqual(detect(src, path.join(dir, "a.js"), dir).ok, false, src);
+});
+
+test("HOOK: Claude's scratchpad is exempt", () => {
+  const dir = tmpProject();
+  const content = "const wait = headers.get('retry-after') || 3";
+  const at = (rel) => guard({ tool_name: "Write", cwd: dir, tool_input: { file_path: path.join(dir, rel), content } }).decision;
+  assert.strictEqual(at("scratchpad/probe.mjs"), "allow");
+  assert.strictEqual(at("src/probe.mjs"), "deny");
 });
