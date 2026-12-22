@@ -371,6 +371,23 @@ function blockBody(src, braceIndex) {
 }
 
 /**
+ * Does the catch hand the failure itself to whoever reads the result?
+ *   emailError = e / return { order, emailError: e.message }  the work stands, failure beside it
+ *   failed.push({ row, reason: e.message })                   one bad item, listed as failed
+ *   return reply(res, 409, ...)                               an HTTP error answer
+ * Every `return` in the block has to do so: one that returns something else is a stand-in.
+ * `lastError = e` does not count: retry loops keep it and then carry on without it.
+ */
+function reportsTheFailure(head, body) {
+  const name = (head.match(/\(\s*(\w+)\s*\)/) || [])[1];
+  const httpError = /\b(?:res|reply|response|send|respond)\w*\b[^;\n]*\b[45]\d\d\b/i;
+  const carries = name && new RegExp(`\\b(?!last)\\w*(?:error|fail|reason|problem)\\w*\\s*(?::|=(?!=))\\s*(?:String\\s*\\(\\s*)?${name}\\b|\\b(?:failed|failures|errors|rejected)\\.push\\s*\\([^;]*\\b${name}\\b`, "i");
+  const ok = (t) => httpError.test(t) || Boolean(carries && carries.test(t));
+  if (!ok(body)) return false;
+  return (body.match(/\breturn\b\s*[^;\s}][^;]*/g) || []).every(ok);
+}
+
+/**
  * Find catch blocks that swallow the failure, and log-then-continue shapes.
  * Both need brace matching, so they can't be plain regexes.
  */
@@ -408,6 +425,8 @@ function scanStructural(clean, file, findings) {
     const recordsTheFailure =
       /\b(?:notDelivered|failures?|errors?|missing|unrepairable|problems?|skipped)\b[^;\n]*\.push\s*\(/i.test(body) ||
       /\.push\s*\(\s*\{[^}]*\b(?:error|failed|problem|unreadable)\s*:/i.test(body);
+
+    if (reportsTheFailure(m[0], body)) continue;
 
     const producesValue = !recordsTheFailure && (
       (/\breturn\s+(?!;)[\w'"`[{(]/.test(body) && !DECISION_CALL_RE.test(body)) || // return <something>
@@ -544,7 +563,9 @@ function saysNone(line, start, matched) {
 function scanPlan(text, file) {
   const findings = [];
   const lines = text.split(/\r?\n/);
-  lines.forEach((line, i) => {
+  lines.forEach((raw, i) => {
+    // Naming the record file is not describing a fallback.
+    const line = raw.replace(/[\w./-]*fallbacks\.json/gi, "");
     for (const p of PROSE_RE) {
       if (p.needsFailure && !FAILURE_WORD.test(line)) continue;
       const hits = [...line.matchAll(new RegExp(p.re.source, "gi"))];
@@ -555,8 +576,8 @@ function scanPlan(text, file) {
           file,
           line: i + 1,
           symbol: "",
-          snippet: line.trim().slice(0, 100),
-          text: line.trim(),
+          snippet: raw.trim().slice(0, 100),
+          text: raw.trim(),
         });
         break;
       }

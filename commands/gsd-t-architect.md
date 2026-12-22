@@ -78,7 +78,8 @@ Answer each in order; any can kill or reshape the plan. "Am I sure?" is answered
 6. **Risk** — security, stability, scale. **Prove** any "it's handled elsewhere / heals later"
    claim instead of asserting it.
 7. **No fallback** — the design adds nothing that continues after a failure; where it can fail,
-   it HALTs. Also check whether an existing fallback *is* the bug. Strike handling for cases nobody
+   what depended on it HALTs, while finished work and other items stand and the failure is
+   reported beside them. Also check whether an existing fallback *is* the bug. Strike handling for cases nobody
    has hit (a 2 GB upload), without asking about them. A fallback stays only if
    the failure really happens here, for reasons outside our control, and stopping is worse than
    degrading — proven by a record of the failure and entered in `.gsd-t/fallbacks.json`.

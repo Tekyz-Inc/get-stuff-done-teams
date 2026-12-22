@@ -405,7 +405,20 @@ test("a retry that throws on its last attempt is a halt; one that just runs out 
   assert.strictEqual(detect(loop("wait()"), path.join(dir, "a.js"), dir).ok, false);
 });
 
-test("the plugin carries the same detector as the package", () => {
-  const read = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
-  assert.strictEqual(read("plugin/scripts/fallback-detect.cjs"), read("bin/gsd-t-fallback-detect.cjs"));
+test("finished work with its failure reported beside it is not a fallback", () => {
+  const dir = tmpProject();
+  const ok = (body) => detect(`async function f(){ ${body} }`, path.join(dir, "a.js"), dir).ok;
+  assert.strictEqual(ok("let emailError = null; try { await send(x) } catch (e) { emailError = e }\n return { order, emailError }"), true);
+  assert.strictEqual(ok("try { await send(x) } catch (error) { return { order, emailError: error.message } }"), true);
+  assert.strictEqual(ok("for (const r of rows) { try { await put(r) } catch (e) { failed.push({ row: r.n, reason: e.message }) } }\n return { failed }"), true);
+  assert.strictEqual(ok("try { await save(req) } catch (err) { if (err.code === 'EEXIST') { return reply(res, 409, body) }\n reply(res, 500, body) }"), true);
+  assert.strictEqual(ok("try { return await load() } catch (e) { state.error = e; return DEFAULTS }"), false);
+  assert.strictEqual(ok("let lastError; try { rate = await go() } catch (err) { lastError = err }\n return stale"), false);
+});
+
+test("a plan may name the fallback record without that counting as a fallback", () => {
+  const dir = tmpProject();
+  const plan = path.join(dir, "docs", "plan.md");
+  assert.strictEqual(detect("Record it in `.gsd-t/fallbacks.json` when the sender is built.", plan, dir).ok, true);
+  assert.strictEqual(detect("If the lookup fails, use the last seller (`.gsd-t/fallbacks.json`).", plan, dir).ok, false);
 });

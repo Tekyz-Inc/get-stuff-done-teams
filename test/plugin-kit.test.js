@@ -34,20 +34,17 @@ function repo() {
 test("every hook command names a file that ships in the plugin", () => {
   const { hooks } = JSON.parse(fs.readFileSync(path.join(PLUGIN, "hooks/hooks.json"), "utf8"));
   const cmds = Object.values(hooks).flat().flatMap((g) => g.hooks).map((h) => h.command);
-  assert.ok(cmds.length >= 7);
+  assert.strictEqual(cmds.length, 6);
   for (const c of cmds) {
     const rel = c.match(/\$\{CLAUDE_PLUGIN_ROOT\}\/([^"]+)"/)[1];
     assert.ok(fs.existsSync(path.join(PLUGIN, rel)), rel);
   }
 });
 
-test("fallback guard denies code and plans, and allows a halt, with no project copy of the detector", () => {
-  const cwd = tmp();
-  const write = (rel, content) => run("scripts/fallback-guard.js",
-    { tool_name: "Write", cwd, tool_input: { file_path: path.join(cwd, rel), content } }).denied;
-  assert.strictEqual(write("src/a.js", "const w = headers.get('retry-after') || 3"), true);
-  assert.strictEqual(write("docs/plan.md", "If the lookup fails, use the last seller."), true);
-  assert.strictEqual(write("src/a.js", "if (!found) throw new Error('no author')"), false);
+test("no fallback guard ships: it never caught a needless fallback, and the rule does the work", () => {
+  const root = path.join(__dirname, "..", "plugin");
+  assert.doesNotMatch(fs.readFileSync(path.join(root, "hooks/hooks.json"), "utf8"), /fallback/);
+  assert.match(fs.readFileSync(path.join(root, "RULES.md"), "utf8"), /# No Hidden Fallbacks[\s\S]*Failing visibly does not mean stopping everything/);
 });
 
 test("the clock line is one the date guard accepts", () => {

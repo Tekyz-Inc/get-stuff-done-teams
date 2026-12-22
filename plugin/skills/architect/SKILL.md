@@ -75,11 +75,9 @@ Answer each in order; any can kill or reshape the plan. "Am I sure?" is answered
    the working original. Can't touch it safely → build new and note the twin. Never a silent copy.
 6. **Risk** — security, stability, scale. **Prove** any "it's handled elsewhere / heals later"
    claim instead of asserting it.
-7. **No fallback** — the design adds nothing that continues after a failure; where it can fail,
-   it HALTs. Also check whether an existing fallback *is* the bug. Strike handling for cases nobody
-   has hit (a 2 GB upload), without asking about them. A fallback stays only if
-   the failure really happens here, for reasons outside our control, and stopping is worse than
-   degrading — proven by a record of the failure and entered in `.gsd-t/fallbacks.json`.
+7. **No hidden fallback** — nothing substitutes for a failed or missing thing without the user or the
+   project calling for it. What depended on the failure fails visibly; finished work and other items
+   stand. Also check whether an existing fallback *is* the bug.
 
 **Always check:** data left in limbo (quarantined "for later") · a legacy path left alive beside
 the new one (remove it in the same change) · two mechanisms doing one job (route to one) · how

@@ -130,6 +130,8 @@ function buildReason(findings, filePath) {
     "and it removes the alarm for the bug that caused the failure.",
     "",
     "Remove it. That is the default: let the failure stop the work and be reported.",
+    "Stop only what needed the thing that failed: finished work and other items still count,",
+    "with the failure reported beside them.",
     "A case that could happen but has not (a 2 GB upload) gets no handling at all.",
     "Do not reword the line to get past this check, and do not ask the user about it.",
     "",

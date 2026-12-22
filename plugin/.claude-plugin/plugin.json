@@ -1,6 +1,6 @@
 {
   "name": "gsd-t",
   "version": "7.0.10",
-  "description": "No-fallback guard for code and plans, repeat-test and wait guard, date guard, architect, red team, check-in and narrated demo videos",
+  "description": "Repeat-test and wait guard, date guard, architect, red team, check-in and narrated demo videos",
   "author": { "name": "Tekyz, Inc." }
 }

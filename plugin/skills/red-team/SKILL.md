@@ -73,9 +73,8 @@ rules, the suite result, the chosen categories with their reasons, the run comma
 > 4. **Permissions** — can a user reach data or actions that belong to another user, role or tenant?
 > 5. **Money and data integrity** — rounding, duplicates, partial writes, retries that double-apply.
 > 6. **Error paths** — missing env vars, dead dependencies, malformed input. Does it HALT loudly,
->    or continue silently? **A fallback that hides a failure is a bug**, and so is handling for a case
->    nobody has hit (a 2 GB upload), unless `.gsd-t/fallbacks.json` holds real evidence for it. Check
->    that evidence: does the quoted record show this failure happening here?
+>    or continue silently? **A fallback that hides a failure is a bug**. So is the reverse:
+>    one failed item or side step that throws away finished work.
 > 7. **Test depth** — do the tests prove behavior, or just that elements exist? Shallow tests are findings.
 > 8. **Inventions** — behavior in the finished work that no source calls for. For each behavior added,
 >    find where the user's request, docs, old app, prototype or the law asks for it, and whether each

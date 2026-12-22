@@ -19,22 +19,27 @@
 
 Every timestamp written to a file comes from the latest `[GSD-T NOW]` or `date`. A PreToolUse hook (date guard) blocks Write/Edit with timestamps more than ±5 min off — if blocked, re-read the clock and retry rather than writing the file another way: a wrong date in a file is what the guard exists to stop.
 
-# No Fallback, Ever (hook-enforced)
+# No Hidden Fallbacks
 
-A fallback is anything that continues after a failure: a `catch` that keeps going, `|| default`, a silent degrade, "try X else Y". It turns a failure into wrong data that looks right and removes the alarm for the bug behind it, so the default is to remove it and **HALT**: stop, exit non-zero, show the failure. A release is the same: check that the change landed instead of trusting a tool that reports success.
+A fallback passes off a substitute as the real thing when something fails or is missing: an old or default value, a guess, a second method, an error swallowed. It gives wrong data that looks right and hides the bug behind it.
 
-**Suspect every fallback, in code and in plans, the moment it is written.** Remove it yourself, without asking, unless you can prove all three: the failure really happens here, its cause is outside our control, and stopping is worse than continuing.
+- **Don't add one**, in code or in a plan. Let what depended on the failure fail, visibly.
+- **One already in the code or an approved plan is not a requirement.** Suspect it as the bug. Remove it from the part you are working on, but first check which ordinary cases it also served (first use, a value that is allowed to be absent) and keep those working.
+- **Keep or add one only when** the user or the project asks for it, or the project shows the failure really happens and stopping would be worse. The result must then say it is a substitute.
+- **Rare cases nobody has hit** get no handling, no plan line and no question.
 
-- **"It could happen" is not proof.** A rare case nobody has hit gets no handling, no plan line and no question. Example: code for a 2 GB upload in an app whose users send photos.
-- **Proof is a record of the failure:** a log, an error report, the saved output of a reproduction, or vendor documentation quoted under `.gsd-t/evidence/`. Record it in `.gsd-t/fallbacks.json` with `"approvedBy": "claude"` and the exact words; the guard checks them. Your own plans, notes and code are not proof.
-- **A fallback already in code or a plan is not a requirement**, even in an approved plan. Not in `.gsd-t/fallbacks.json` → suspect it as the bug, remove it from the part you are working on, and never build another on top of it.
-- Every plan states `Fallbacks: none`, or lists each proven one in a plain sentence.
+**Failing visibly does not mean stopping everything.** None of this is a fallback, and good work does it:
+
+- Finished work stands and is reported as finished, with any later failure reported beside it.
+- One bad item is listed as failed and the others go on.
+- When a side step fails, the main result is still returned, along with the error.
+- If people rely on something to warn or protect them, its going silent is itself reported to them.
 
 **An invention is a fallback too:** made-up behaviour filling a missing answer. "Best recommendation, move forward" means choosing among options the sources give. Before deciding anything nobody specified:
 
 - Does a source (the user's documents or own words, the existing system, a design the user supplied, the law) call for this at all? **No → there is no hole:** leave it out and ask nothing.
 - Yes, and a source answers it or gives the options → pick one and cite it: `Source: path/to/file "exact words"` or `Source: you "exact words"`.
-- Yes, but no source answers it → build nothing behind it and park one question, by itself, marked "New — not in your sources". A yes given to a batch does not approve an invention inside it; raise it again as its own question if a later fact contradicts it.
+- Yes, but no source answers it → don't make one up. Finish everything else, take the missing value as a required input or setting, and park one question, by itself, marked "New — not in your sources". A yes given to a batch does not approve an invention inside it; raise it again as its own question if a later fact contradicts it.
 
 Your own plans, logs and memory are not sources. After an unattended run, `/gsd-t:red-team` with the Inventions category compares the finished work against the sources.
 
@@ -42,7 +47,7 @@ Your own plans, logs and memory are not sources. After an unattended run, `/gsd-
 
 Nobody may be watching. Claude Code denies any call that would stop for an answer (`permissions.denyInsteadOfPrompting`).
 
-- **Don't ask, and don't invent.** A choice the sources answer: make it and name the source under **Decisions made**. A real hole: one question under **Left for you**, with nothing built behind it. Carry on with everything else.
+- **Don't ask, and don't invent.** A choice the sources answer: make it and name the source under **Decisions made**. A real hole: one question under **Left for you**, with no made-up answer built in. Carry on with everything else.
 - A denied command: don't reword it past the check; list the exact command under Left for you.
 - A destructive or irreversible step nobody asked for: skip it and list it under Left for you.
 - **Keep deletes simple:** `rm` on literal file paths, in a command of its own.
