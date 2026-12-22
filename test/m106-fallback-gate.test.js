@@ -397,3 +397,15 @@ test("HOOK: Claude's scratchpad is exempt", () => {
   assert.strictEqual(at("scratchpad/probe.mjs"), "allow");
   assert.strictEqual(at("src/probe.mjs"), "deny");
 });
+
+test("a retry that throws on its last attempt is a halt; one that just runs out is not", () => {
+  const dir = tmpProject();
+  const loop = (last) => `async function f(){ for (let attempt = 1; attempt <= 3; attempt++) { try { return await go() } catch (e) { ${last} } }\n use(oldRate) }`;
+  assert.strictEqual(detect(loop("if (attempt === 3) { throw new Error('down', { cause: e }) }"), path.join(dir, "a.js"), dir).ok, true);
+  assert.strictEqual(detect(loop("wait()"), path.join(dir, "a.js"), dir).ok, false);
+});
+
+test("the plugin carries the same detector as the package", () => {
+  const read = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
+  assert.strictEqual(read("plugin/scripts/fallback-detect.cjs"), read("bin/gsd-t-fallback-detect.cjs"));
+});

@@ -472,6 +472,8 @@ function scanStructural(clean, file, findings) {
     const body = blockBody(clean, braceIdx);
     const after = clean.slice(braceIdx + body.length, braceIdx + body.length + 200);
     if (HALT_RE.test(after)) continue; // gives up loudly — allowed
+    // `if (attempt === MAX) throw ...` inside the loop gives up loudly too.
+    if (/\bif\s*\([^)]*\b(?:attempt|retry|retries|tries)\b[^)]*\)\s*\{?\s*throw\b/i.test(body)) continue;
     findings.push({
       rule: "retry-then-proceed",
       what: "a retry loop that gives up and carries on",
