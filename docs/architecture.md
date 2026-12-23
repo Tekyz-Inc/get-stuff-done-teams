@@ -31,7 +31,7 @@ v6 removed the phase pipeline (milestone → partition → plan → execute → 
 | Script | Event / matcher | Role |
 |---|---|---|
 | `gsd-t-graph-search-guard.js` | PreToolUse `Bash\|Grep` | Opt-in per project. When on: blocks structural code searches; unclear → block; missing graph → block |
-| `gsd-t-fallback-guard.js` | PreToolUse `Write\|Edit` | Denies unapproved fallbacks (uses `bin/gsd-t-fallback-detect.cjs`, approvals in `.gsd-t/fallbacks.json`) |
+| `gsd-t-fallback-guard.js` | PreToolUse `Write\|Edit` | Denies fallbacks in code and in plans (`.md` files or folders named plan, pseudocode or requirements) unless `.gsd-t/fallbacks.json` holds your approval or evidence that checks out (uses `bin/gsd-t-fallback-detect.cjs`) |
 | `gsd-t-date-guard.js` | PreToolUse `Write\|Edit` | Blocks timestamps > ±5 min from the live clock |
 | `gsd-t-changelog-check.js` | SessionStart | Logs an outside edit to `CLAUDE.md` in `CLAUDE.md updates.md` |
 | `gsd-t-changelog-post-edit.js` | PostToolUse `Write\|Edit` | Reminds Claude to log its own `CLAUDE.md` edit |
@@ -168,7 +168,7 @@ One object in `bin/gsd-t.js` drives every retirement: commands, `~/.claude/bin` 
 | `.gsd-t/pseudocode/PseudoCode-*.md` | Architect plans (plain-English decision trees) |
 | `.gsd-t/scan/` | Scan plan (`plan.json`) and archived registers; the register itself is `.gsd-t/techdebt.md` |
 | `.gsd-t/graphDB/` | Code graph store, SCIP indexes, telemetry |
-| `.gsd-t/fallbacks.json` | Approved fallbacks |
+| `.gsd-t/fallbacks.json` | Fallbacks approved by the user or confirmed with evidence |
 | `.gsd-t/graph-exclude.json`, `graph-search-gate.json` | Graph exclude list; search-guard opt-in |
 | `.gsd-t/continue-here-*.md` | Pause checkpoints |
 | `docs/infrastructure.md` `## Environments` | Environment map |

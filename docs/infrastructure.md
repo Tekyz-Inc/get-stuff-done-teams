@@ -94,7 +94,7 @@ Real work happens in a worktree: `~/Worktrees/GSD-T/<branch>/` (v6 was built in 
 | PreToolUse Bash | `gsd-t-build-speed-guard.js` | Block unchanged re-runs of failed Playwright runs, whole-config re-runs before a narrower pass, long foreground waits |
 | PostToolUse Bash | `gsd-t-e2e-record.js` | Record a Playwright run's outcome (`~/.claude/gsd-t-e2e/`) |
 | PostToolUseFailure Bash | `gsd-t-e2e-failure-record.js` | Record a failed (non-zero exit) Playwright run |
-| PreToolUse Write\|Edit | `gsd-t-fallback-guard.js` | Block unapproved fallbacks |
+| PreToolUse Write\|Edit | `gsd-t-fallback-guard.js` | Block fallbacks in code and plans with no proof or approval |
 | PreToolUse Write\|Edit | `gsd-t-date-guard.js` | Block stale timestamps |
 | PostToolUse Write\|Edit | `gsd-t-changelog-post-edit.js` | Remind to log CLAUDE.md edits |
 
@@ -112,7 +112,7 @@ Guard hooks run from `$(npm root -g)/@tekyzinc/gsd-t/scripts/`. Hooks from earli
 | `scan/` | Scan plan (`plan.json`) and archived registers; the register itself is `techdebt.md` |
 | `graphDB/` | `graph.db` (+WAL/SHM), SCIP indexes, `logs/graph-events-NNN.jsonl` |
 | `continue-here-*.md` | Pause checkpoints |
-| `fallbacks.json` | Approved fallbacks |
+| `fallbacks.json` | Fallbacks approved by the user or confirmed with evidence |
 | `graph-exclude.json` | Folders/globs the graph skips |
 | `graph-search-gate.json` | `{"enabled": true}` turns the search guard on for this project (it is off without the file) |
 

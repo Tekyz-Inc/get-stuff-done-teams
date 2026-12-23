@@ -5,7 +5,7 @@
 Claude plans, builds and tests directly. GSD-T supplies what a strong model still gets wrong on its own:
 
 - **Code graph** — an index that answers structural questions (who calls this, what breaks if I change it, what writes this table) and repairs itself. A hook that blocks plain structural searches is available per project.
-- **No fallbacks** — code that quietly continues after a failure is blocked unless you approved it.
+- **No fallbacks** — code that quietly continues after a failure is blocked, in code and in plans, unless there is proof the failure really happens or you approved it.
 - **Architect + red team** — an optional design pass for work with real design choices, and an independent attack on risky changes.
 - **Worktrees** — one session per working tree, provisioned so it actually runs.
 - **Environments registry** — connection details written down once, never guessed, never holding a secret.
@@ -74,7 +74,7 @@ Planning, building and testing have no command — Claude does them directly, un
 |---|---|---|
 | **Graph search guard** | before Bash / Grep | Blocks a search that asks a structural code question and names the `gsd-t graph` query to run instead. Missing graph also blocks (with `gsd-t graph index`). Searches over `.md`, `.json`, `.sql`, config and prose run normally. **Off unless a project turns it on** by writing `.gsd-t/graph-search-gate.json` `{"enabled": true}` (a 2026-12-14 measurement found plain search reached the same answers as the forced graph for about half the tokens). |
 | **Build-speed guard** | before Bash, plus after Bash to record | Blocks re-running a Playwright run that failed when no project file has changed since (read the error and screenshot first); after a whole-config failure, blocks the next whole-config run until a narrower one (named specs, `--last-failed`) passes; blocks foreground sleep loops longer than a minute (run them in the background). Outcomes come from Playwright's own summary line; a run whose summary was not seen is never blocked. State: `~/.claude/gsd-t-e2e/`. |
-| **No-fallback guard** | before Write / Edit | Denies a write that adds an unapproved fallback (code that continues after a failure). Approvals live in `.gsd-t/fallbacks.json`. |
+| **No-fallback guard** | before Write / Edit | Denies a write that adds a fallback (continuing after a failure) to code or to a plan. It passes only with an entry in `.gsd-t/fallbacks.json`: approved by you, or confirmed by Claude with evidence the guard checks. |
 | **Date guard** | before Write / Edit | Blocks timestamps more than ±5 minutes off the live clock. |
 | **CLAUDE.md changelog** | session start + after Write / Edit | Logs outside edits to `CLAUDE.md` and reminds Claude to log its own, in `CLAUDE.md updates.md`. |
 | **Worktree check** | session start | Removes finished worktrees no session has open (merged, nothing unique in them — see Worktrees). Warns (never blocks) about worktree branches not pushed, unmerged for more than 3 days, or merged but kept (with the blocking file), and integration branches ahead of `main`. Stamps the first session in a recorded worktree as its owner. |

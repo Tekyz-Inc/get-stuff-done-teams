@@ -3,8 +3,10 @@
  * gsd-t-fallback-guard.js
  *
  * M106-D2 — PreToolUse hook on Write|Edit. Denies a write that introduces a
- * fallback the user never approved.
+ * fallback, in code or in a plan, unless .gsd-t/fallbacks.json shows the user
+ * approved it or Claude confirmed it with checkable evidence.
  *
+ * [RULE] fallback-suspect-until-proven
  * [RULE] fallback-guard-denies-unapproved
  * [RULE] fallback-guard-halts-never-allows-on-error
  *
@@ -36,6 +38,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { isPlanPath } = require("../bin/gsd-t-fallback-detect.cjs");
 
 const SOURCE_EXT = new Set([".js", ".cjs", ".mjs", ".jsx", ".ts", ".tsx"]);
 const TEST_PATH_RE = /(?:^|[\\/])(?:test|tests|__tests__|spec|e2e|fixtures?)[\\/]|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
@@ -104,31 +107,42 @@ function isEnabled(projectDir) {
   return cfg.enabled !== false;
 }
 
+/** The text this write replaces: the edited passage, or the file on disk. */
+function existingText(tool, input, filePath, cwd) {
+  if (tool === "Edit") return String(input.old_string);
+  const p = path.resolve(cwd, filePath);
+  return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
+}
+
 function buildReason(findings, filePath) {
   const lines = [
-    `This write adds ${findings.length === 1 ? "a fallback" : `${findings.length} fallbacks`} that was never approved.`,
+    `This write adds ${findings.length === 1 ? "a fallback" : `${findings.length} fallbacks`} with no proof it is needed.`,
     "",
   ];
   for (const f of findings.slice(0, 5)) {
     lines.push(`  ${f.what}`);
     if (f.snippet) lines.push(`    ${f.snippet}`);
+    if (f.rejected) lines.push(`    ${f.rejected}`);
     lines.push("");
   }
   lines.push(
     "A fallback continues after a failure. It produces wrong data that looks correct,",
     "and it removes the alarm for the bug that caused the failure.",
     "",
-    "Do one of these:",
+    "Remove it. That is the default: let the failure stop the work and be reported.",
+    "Stop only what needed the thing that failed: finished work and other items still count,",
+    "with the failure reported beside them.",
+    "A case that could happen but has not (a 2 GB upload) gets no handling at all.",
+    "Do not reword the line to get past this check, and do not ask the user about it.",
     "",
-    "  1. Replace it with a halt — stop, and report what could not be done.",
-    "     This is almost always the right answer.",
-    "",
-    "  2. Ask David for approval. Tell him, in plain words:",
-    "       - what fails",
-    "       - how often it really fails, with evidence",
-    "       - why stopping is worse than continuing",
-    "       - what it does instead (never a guessed value, never a partial result)",
-    "     If he agrees, add the entry to .gsd-t/fallbacks.json and write again.",
+    "Keep it only if you can prove all three: this failure really happens here, its cause is",
+    "outside our control, and stopping is worse than continuing. Then add an entry to",
+    ".gsd-t/fallbacks.json and write again:",
+    '  { "id", "location": "path/file.js#function", "whatFails", "whyNotHalt",',
+    '    "whatItDoesInstead", "approvedBy": "claude",',
+    '    "evidence": { "file": "a log, error report or saved reproduction output", "quote": "exact words" } }',
+    "Save reproduction output or quoted vendor documentation under .gsd-t/evidence/.",
+    'For a plan, "location" is the plan\'s path, and "planText" quotes its line.',
     "",
     `  File: ${filePath}`
   );
@@ -163,15 +177,20 @@ function main() {
     if (!filePath) return allow();
 
     const ext = path.extname(filePath);
-    if (!SOURCE_EXT.has(ext)) return allow();          // not source — not applicable
-    if (TEST_PATH_RE.test(filePath.replace(/\\/g, "/"))) return allow(); // tests are exempt
+    const cwd = (typeof data.cwd === "string" && data.cwd) ? data.cwd : process.cwd();
+    // Judge a plan by its path inside the project: a branch folder called "plan-x" is not a plan.
+    const inside = path.relative(cwd, path.resolve(cwd, filePath));
+    const isPlan = isPlanPath(inside.startsWith("..") ? filePath : inside);
+    if (!SOURCE_EXT.has(ext) && !isPlan) return allow(); // neither code nor a plan — not applicable
+    const slashed = filePath.replace(/\\/g, "/");
+    if (TEST_PATH_RE.test(slashed)) return allow();     // tests are exempt
+    if (slashed.includes("/scratchpad/")) return allow(); // Claude's throwaway folder: nothing there ships
 
     const content = typeof ti.content === "string" ? ti.content
       : typeof ti.new_string === "string" ? ti.new_string
       : "";
     if (!content.trim()) return allow();
 
-    const cwd = (typeof data.cwd === "string" && data.cwd) ? data.cwd : process.cwd();
     let on;
     try {
       on = isEnabled(cwd);
@@ -223,7 +242,12 @@ function main() {
 
     if (result.ok) return allow();
 
-    return deny(buildReason(result.findings || [], filePath));
+    // A plan that already held the line is not adding it; only new lines are refused.
+    const old = isPlan ? new Set(existingText(tool, ti, filePath, cwd).split(/\r?\n/).map((l) => l.trim())) : new Set();
+    const added = result.findings.filter((f) => !old.has(f.text));
+    if (!added.length) return allow();
+
+    return deny(buildReason(added, filePath));
   };
 
   process.stdin.on("end", finish);

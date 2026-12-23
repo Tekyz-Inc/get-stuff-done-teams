@@ -24,7 +24,7 @@ Just ask Claude for what you want. There is no phase chain. The rules in `~/.cla
 
 - **Answer first, plain words, dated banner** on every reply.
 - **A code graph** is there for questions about code structure; plain search works too.
-- **No fallbacks** without your approval — failures halt loudly.
+- **No fallbacks**, in code or plans, without proof the failure really happens — failures halt loudly.
 - **Destructive changes stop and ask** (dropping tables, deleting working code, swapping a framework).
 - **Docs, tests and the Decision Log** are updated in the same commit as the change.
 
@@ -107,6 +107,6 @@ v6 removed the milestone / partition / plan / execute / verify / wave chain, the
 |---|---|
 | A search is blocked "could be asking about code structure" | Run the graph query it names, or add `--include='*.md'` (etc.) for a text search |
 | "graph unavailable" | `gsd-t graph status`, then `gsd-t graph index` |
-| A write is denied as a fallback | Make it halt instead, or approve it in `.gsd-t/fallbacks.json` |
+| A write is denied as a fallback | Remove it and halt instead. Keep it only with recorded evidence, or your approval, in `.gsd-t/fallbacks.json` |
 | A write is blocked for a stale timestamp | Use the time in `[GSD-T NOW]` or `date` |
 | Something looks half-installed | `gsd-t doctor` |

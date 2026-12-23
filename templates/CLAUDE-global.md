@@ -31,7 +31,16 @@ A project that wants structural searches blocked in favour of the graph turns th
 
 # No Fallback, Ever (hook-enforced)
 
-A fallback is anything that continues after a failure: a `catch` that keeps going, `|| default`, a silent degrade, "try X else Y". It turns a failure into wrong data that looks right and removes the alarm for the bug behind it, so it is written only when the user approved it first or a confirmed, reproducible case needs it. Otherwise **HALT**: stop, exit non-zero, show the failure. A release is the same: check that the change landed instead of trusting a tool that reports success.
+A fallback is anything that continues after a failure: a `catch` that keeps going, `|| default`, a silent degrade, "try X else Y". It turns a failure into wrong data that looks right and removes the alarm for the bug behind it, so the default is to remove it and **HALT**: stop, exit non-zero, show the failure. A release is the same: check that the change landed instead of trusting a tool that reports success.
+
+**Stop only what needed the thing that failed.** Finished work stays finished and is reported that way, with the failure reported beside it, and one bad item doesn't stop the others. This is not a fallback: nothing is substituted and the failure is in plain view, so it needs no proof and no entry. Example: a booking is saved and its calendar invite fails → the booking stands, and the result says the invite failed.
+
+**Suspect every fallback, in code and in plans, the moment it is written.** Remove it yourself, without asking, unless you can prove all three: the failure really happens here, its cause is outside our control, and stopping is worse than continuing.
+
+- **"It could happen" is not proof.** A rare case nobody has hit gets no handling, no plan line and no question. Example: code for a 2 GB upload in an app whose users send photos.
+- **Proof is a record of the failure:** a log, an error report, the saved output of a reproduction, or vendor documentation quoted under `.gsd-t/evidence/`. Record it in `.gsd-t/fallbacks.json` with `"approvedBy": "claude"` and the exact words; the guard checks them. Your own plans, notes and code are not proof.
+- **A fallback already in code or a plan is not a requirement**, even in an approved plan. Not in `.gsd-t/fallbacks.json` → suspect it as the bug, remove it from the part you are working on, and never build another on top of it.
+- Every plan states `Fallbacks: none`, or lists each proven one in a plain sentence.
 
 **An invention is a fallback too:** made-up behaviour filling a missing answer. "Best recommendation, move forward" means choosing among options the sources give. Before deciding anything nobody specified:
 

@@ -2,6 +2,19 @@
 
 All notable changes to GSD-T are documented here. Updated with each release.
 
+## [Unreleased]
+
+### Changed — a fallback is removed unless there is proof it is needed, in code and in plans
+
+David, 2026-12-21: "any fallback that it creates, I want it to immediately be suspicious that it's real and eliminate it unless it can confirm on its own that it's truly needed, including in the plans."
+
+- `bin/gsd-t-fallback-detect.cjs`: an entry marked `"approvedBy": "claude"` counts only when its evidence file is in the project, is not a plan, note or code, and contains the quoted words. An entry for a plan clears one quoted line, not the whole plan. The plan scan now matches "falls back", "fallbacks" and "if the X fails, use Y", and passes "no fallback" and "Fallbacks: none".
+- Fewer false alarms: yes/no logic (`!a(x) || b`), comparisons and sort order are no longer read as fallbacks. Default values (`get(x) || 3`) still are.
+- `scripts/gsd-t-fallback-guard.js`: also checks plans, requirements and pseudocode; only lines the write adds are refused. The message says to remove the fallback, not to ask.
+- `templates/CLAUDE-global.md`, `/gsd-t-architect`, `/gsd-t-red-team`: the same rule in words. A fallback already in code or an approved plan is not a requirement.
+
+Known limits: the plan check reads one line at a time, so a fallback split across a decision tree's lines is missed; handling for an unlikely case that is not worded as a fallback is caught only by the rule and the red team.
+
 ## [6.12.11] - 2026-12-21
 
 ### Changed — the "sonnet" shortcut now points at Claude Sonnet 5.6
