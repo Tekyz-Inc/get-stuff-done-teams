@@ -1,7 +1,7 @@
 # GSD-T Progress
 
 ## Project: GSD-T Framework (@tekyzinc/gsd-t)
-## Status: ✅ ACTIVE — last shipped v6.0.10 (2026-10-11): **M120 GSD-T v6 slim-down COMPLETE** — execution pipeline removed (59 → 18 commands, ~129K lines cut); kept graph, no-fallback, date guard, architect, new opt-in red team, debug halt, worktrees, env registry, Playwright rules, demo videos, estimates. Retired files are moved to dated backups, never deleted. Next: v6.1 — `gsd-t link-config-dir` (per-account Claude config dirs), faster scan, estimate-rescale rethink, solo story flow (pilot project to be chosen — not FlyLingo, which the dev team is building).
+## Status: ✅ ACTIVE — GSD-T 7 plugin (7.0.10) in use since 2026-12-22; the v6 npm package is uninstalled from this Mac
 ## Date: 2026-12-21 15:08 PST
 ## Version: 6.12.11
 
@@ -49,6 +49,7 @@ Older milestones (M33 and earlier) archived under `.gsd-t/milestones/` — see d
 <!-- No active blockers -->
 
 ## Decision Log
+- 2026-12-22 18:40 PST: [docs] CLAUDE.md clean-up (David: "clean them up in all those current projects"): CLAUDE.md rewritten for the v7 plugin (it described v6 as live); startup hook calling the removed /gsd-t-resume deleted.
 - 2026-12-21 17:51: [test] Fallbacks, 50 tasks twice each way (100 runs a side, Opus 5.6). Needless fallbacks: plain 82, lighter plugin 12. Harmful stops: plain 8, lighter plugin 9. The first plugin rule cut needless fallbacks too, but caused 33 harmful stops in 68 runs. The fallback guard fired 13 times in 100 plugin runs, never on a needless fallback, and twice made correct code worse, so the plugin drops it and carries a shorter rule (No Hidden Fallbacks). Average time 48 s against 30 s. Plain and the first rule were judged blind; most lighter-plugin runs were not.
 - 2026-12-21 16:53: [test] Plugin compared with plain Claude Opus 5.6: five tasks, three runs each way, prompts that never mention fallbacks. A blind reviewer counted 11 fallbacks in 15 plain runs and 0 in 15 plugin runs. Hidden tests on the wrong-author bug: plain 0/3, plugin 3/3 (one plugin fix was in its own worktree). The plugin runs took 46 s against 28 s on average. The runs were in the scratchpad, which the fallback guard skips, so this measured the rules and not the guard; the guard was shown live separately, refusing one code write and one plan write. A retry that throws on its last attempt is no longer flagged. `/concise`, `/branch` and `/Claude-md` are left out on David's "then leave it out along with the others."
 - 2026-12-21 16:46: [feat] GSD-T 7 built as a Claude Code plugin in `plugin/` — on David's "I agree with all your other recommendations" and "you can remove the talk voice" (branch fallback-suspect, not installed). It carries the fallback guard, date guard, repeat-test and wait guard, clock, `unpushed-work`, and the architect, red-team, checkin and demo-videos skills; `plugin/RULES.md` replaces the global rules block. Repeat guard fixed: Monitor waits, text in a heredoc, and a re-run after a change in the same command are no longer blocked. The never-wait hooks are replaced by `permissions.denyInsteadOfPrompting`. Voice is stopped on this machine; the old package stays until the switch.
