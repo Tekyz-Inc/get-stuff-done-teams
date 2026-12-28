@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Lists work that exists only on this computer: commits on no remote, and
 // uncommitted files in other worktrees. Exit 1 when there is any.
-//   --warn   session-start form: same list, always exit 0
+// A deleted file is not counted: git still has its content.
 "use strict";
 const { spawnSync } = require("child_process");
 
@@ -26,7 +26,7 @@ function findWork() {
   for (const block of git(["worktree", "list", "--porcelain"]).split("\n\n")) {
     const dir = block.match(/^worktree (.+)$/m)[1];
     if (dir === here || /^(?:bare|prunable)\b/m.test(block)) continue;
-    const dirty = lines(git(["status", "--porcelain"], dir)).length;
+    const dirty = lines(git(["status", "--porcelain"], dir)).filter((l) => !/^( D|D )/.test(l)).length;
     if (dirty) found.push(`${dir}: ${dirty} uncommitted file(s)`);
     if (/^detached$/m.test(block)) {
       const n = Number(git(["rev-list", "--count", "HEAD", "--not", "--branches", "--remotes"], dir));
@@ -39,4 +39,4 @@ function findWork() {
 const inRepo = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { encoding: "utf8" }).stdout.trim() === "true";
 const found = inRepo ? findWork() : [];
 if (found.length) console.log(["Work that exists only on this computer:", ...found].join("\n  "));
-process.exit(found.length && !process.argv.includes("--warn") ? 1 : 0);
+process.exit(found.length ? 1 : 0);

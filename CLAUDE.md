@@ -21,7 +21,7 @@ The repo holds two generations. **Work goes into the plugin unless David names v
 | Part | Path |
 |---|---|
 | Rules, the source for the block in `~/.claude/CLAUDE.md` | `plugin/RULES.md` |
-| Hooks: clock, date guard, repeat-test and wait guard, unpushed-work warning | `plugin/hooks/hooks.json`, `plugin/scripts/`, `plugin/bin/unpushed-work` |
+| Hooks: clock, and at session start the date, time and unpushed work | `plugin/hooks/hooks.json`, `plugin/scripts/`, `plugin/bin/unpushed-work` |
 | Skills | `plugin/skills/` |
 | Version | `plugin/.claude-plugin/plugin.json` |
 

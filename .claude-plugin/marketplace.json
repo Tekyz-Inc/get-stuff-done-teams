@@ -3,6 +3,6 @@
   "description": "Tekyz plugins for Claude Code",
   "owner": { "name": "Tekyz, Inc." },
   "plugins": [
-    { "name": "gsd-t", "source": "./plugin", "description": "Guards, reviews and demo videos for Claude Code" }
+    { "name": "gsd-t", "source": "./plugin", "description": "Clock, unpushed-work warning, reviews and demo videos for Claude Code" }
   ]
 }

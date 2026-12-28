@@ -17,7 +17,7 @@
 
 # Live Clock
 
-Every timestamp written to a file comes from the latest `[GSD-T NOW]` or `date`. A PreToolUse hook (date guard) blocks Write/Edit with timestamps more than ±5 min off — if blocked, re-read the clock and retry rather than writing the file another way: a wrong date in a file is what the guard exists to stop.
+Every timestamp written to a file comes from the latest `[GSD-T NOW]` or `date`.
 
 # No Hidden Fallbacks
 

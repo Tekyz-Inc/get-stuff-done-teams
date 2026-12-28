@@ -1,7 +1,7 @@
 # GSD-T Progress
 
 ## Project: GSD-T Framework (@tekyzinc/gsd-t)
-## Status: ✅ ACTIVE — GSD-T 7 plugin (7.0.10) in use since 2026-12-22; the v6 npm package is uninstalled from this Mac
+## Status: ✅ ACTIVE — GSD-T 7 plugin (7.1.10) in use since 2026-12-22; the v6 npm package is uninstalled from this Mac
 ## Date: 2026-12-21 15:08 PST
 ## Version: 6.12.11
 
@@ -49,6 +49,7 @@ Older milestones (M33 and earlier) archived under `.gsd-t/milestones/` — see d
 <!-- No active blockers -->
 
 ## Decision Log
+- 2026-12-28 15:34 PST: [change] Plugin 7.1.10 (David: "go on both", after "Please measure whether any of those hooks are still needed"): date guard and repeat-test guard removed. Measured over the saved sessions: 18 of 20 date blocks hit legitimate older dates; since the switch the repeat guard caught no identical rerun. Session start now shows David the date, time and unpushed work (deleted files not counted).
 - 2026-12-22 18:40 PST: [docs] CLAUDE.md clean-up (David: "clean them up in all those current projects"): CLAUDE.md rewritten for the v7 plugin (it described v6 as live); startup hook calling the removed /gsd-t-resume deleted.
 - 2026-12-21 17:51: [test] Fallbacks, 50 tasks twice each way (100 runs a side, Opus 5.6). Needless fallbacks: plain 82, lighter plugin 12. Harmful stops: plain 8, lighter plugin 9. The first plugin rule cut needless fallbacks too, but caused 33 harmful stops in 68 runs. The fallback guard fired 13 times in 100 plugin runs, never on a needless fallback, and twice made correct code worse, so the plugin drops it and carries a shorter rule (No Hidden Fallbacks). Average time 48 s against 30 s. Plain and the first rule were judged blind; most lighter-plugin runs were not.
 - 2026-12-21 16:53: [test] Plugin compared with plain Claude Opus 5.6: five tasks, three runs each way, prompts that never mention fallbacks. A blind reviewer counted 11 fallbacks in 15 plain runs and 0 in 15 plugin runs. Hidden tests on the wrong-author bug: plain 0/3, plugin 3/3 (one plugin fix was in its own worktree). The plugin runs took 46 s against 28 s on average. The runs were in the scratchpad, which the fallback guard skips, so this measured the rules and not the guard; the guard was shown live separately, refusing one code write and one plan write. A retry that throws on its last attempt is no longer flagged. `/concise`, `/branch` and `/Claude-md` are left out on David's "then leave it out along with the others."
