@@ -101,7 +101,7 @@ Before reaching any non-local environment (staging or production database, remot
 
 - Commit on the project's `Expected branch` (if declared), or on a worktree branch whose recorded target is that branch; any other branch → stop.
 - Update the docs, tests and contracts the change affects **in the same commit**. Run the affected tests first.
-- If the project keeps `.gsd-t/progress.md`, add a timestamped Decision Log line for every change.
+- If the project keeps `.gsd-t/progress.md`, add a timestamped Decision Log line only for what a commit message can't hold: a decision and its reason, or an approach that failed and why. Routine changes get no line.
 - Versioning: semver `Major.Minor.Patch`, patch always 2 digits (reset to 10).
 
 <!-- GSD-T:END -->

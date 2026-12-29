@@ -135,4 +135,4 @@ Then: no `--build` → don't build; ask *"Build the simplest solution now?"*, or
 unattended run put that question under **Left for you**. With `--build` → build it: smallest
 change that hits the crux, update affected docs and tests, run them, report.
 
-Add one `.gsd-t/progress.md` Decision Log line (if the project keeps one) recording the run and verdict.
+Add one `.gsd-t/progress.md` Decision Log line (if the project keeps one) recording the design chosen and why.

@@ -99,4 +99,4 @@ rules, the suite result, the chosen categories with their reasons, the run comma
   failing after two → HALT and report to the user.
 - MEDIUM/LOW: list them; fix the cheap ones now, ask about the rest.
 
-Add one `.gsd-t/progress.md` Decision Log line (if the project keeps one) with the verdict.
+If the review led to a decision or ruled out an approach, add one `.gsd-t/progress.md` Decision Log line (if the project keeps one) saying which and why.

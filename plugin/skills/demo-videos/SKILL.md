@@ -593,7 +593,7 @@ into the video.
 | Seeder added | `HANDOFF.md` § Seeding, with what it refuses and why |
 | App bug found while probing | `HANDOFF.md` § Bugs + `.gsd-t/techdebt.md` |
 | New test projects in `playwright.config.ts` | note it — this command must not modify application code |
-| Any file changed | `.gsd-t/progress.md` Decision Log entry |
+| Decision made, or an approach that failed | `.gsd-t/progress.md` Decision Log entry (if the project keeps one), with the reason |
 
 **This command modifies no application code.** Its footprint is the walkthrough
 directory, the scripts, two Playwright test projects, and `.gitignore`.
